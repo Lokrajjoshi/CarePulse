@@ -1,0 +1,270 @@
+"""Dataset-grounded descriptive analytics for the UCI #498 incident log."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+PROCESSED = ROOT / "data" / "processed"
+
+
+class DatasetUnavailable(FileNotFoundError):
+    """Raised when the reproducible UCI preparation step has not been run."""
+
+
+@dataclass(frozen=True)
+class ResearchDataset:
+    incidents: pd.DataFrame
+    events: pd.DataFrame
+    report: dict[str, Any]
+
+
+@lru_cache(maxsize=2)
+def _load_cached(incident_path: str, incident_mtime: int, event_path: str, event_mtime: int, report_path: str, report_mtime: int) -> ResearchDataset:
+    incidents = pd.read_csv(incident_path, parse_dates=["opened_at", "resolved_at", "closed_at", "final_updated_at"])
+    events = pd.read_csv(event_path, parse_dates=["event_at"])
+    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+    return ResearchDataset(incidents=incidents, events=events, report=report)
+
+
+def load_dataset(processed_dir: Path = PROCESSED) -> ResearchDataset:
+    incident_path = processed_dir / "incidents.csv"
+    event_path = processed_dir / "events.csv"
+    report_path = processed_dir / "validation_report.json"
+    missing = [path.name for path in (incident_path, event_path, report_path) if not path.is_file()]
+    if missing:
+        raise DatasetUnavailable(
+            "The prepared UCI data is missing (" + ", ".join(missing)
+            + "). Run `python scripts/download_uci_dataset.py` and `python -m src.data_preparation`."
+        )
+    return _load_cached(
+        str(incident_path), incident_path.stat().st_mtime_ns,
+        str(event_path), event_path.stat().st_mtime_ns,
+        str(report_path), report_path.stat().st_mtime_ns,
+    )
+
+
+def _rate(values: pd.Series, condition: pd.Series) -> dict[str, Any]:
+    observed = values.notna()
+    denominator = int(observed.sum())
+    numerator = int((condition & observed).sum())
+    return {"value": round(100 * numerator / denominator, 1) if denominator else None, "numerator": numerator, "denominator": denominator}
+
+
+def _median(values: pd.Series) -> float | None:
+    result = pd.to_numeric(values, errors="coerce").dropna()
+    return round(float(result.median()), 1) if not result.empty else None
+
+
+def _source_flag_counts(values: pd.Series) -> dict[str, int]:
+    """Count raw boolean source values without assigning compliance meaning."""
+    normalized = values.map(lambda value: value if pd.isna(value) or value in (True, False) else pd.NA)
+    return {
+        "true": int(normalized.eq(True).fillna(False).sum()),
+        "false": int(normalized.eq(False).fillna(False).sum()),
+        "unknown": int(normalized.isna().sum()),
+    }
+
+
+def _duration_comparison(frame: pd.DataFrame, flag: str) -> dict[str, float | None]:
+    return {
+        "yes": _median(frame.loc[frame[flag] == True, "resolution_minutes"]),
+        "no": _median(frame.loc[frame[flag] == False, "resolution_minutes"]),
+    }
+
+
+def _duration_sample_sizes(frame: pd.DataFrame, flag: str) -> dict[str, int]:
+    durations = pd.to_numeric(frame["resolution_minutes"], errors="coerce")
+    return {
+        "yes": int(durations.loc[frame[flag] == True].notna().sum()),
+        "no": int(durations.loc[frame[flag] == False].notna().sum()),
+    }
+
+
+def _group_resolution(frame: pd.DataFrame, column: str, minimum: int = 50) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for value, group in frame.groupby(column, dropna=False):
+        durations = pd.to_numeric(group["resolution_minutes"], errors="coerce")
+        if len(group) < minimum:
+            continue
+        rows.append({
+            "label": str(value) if pd.notna(value) else "Unknown",
+            "incidents": int(len(group)),
+            "duration_observations": int(durations.notna().sum()),
+            "median_resolution_hours": round(float(durations.median()) / 60, 1) if durations.notna().any() else None,
+        })
+    return sorted(rows, key=lambda row: (row["median_resolution_hours"] is None, -(row["median_resolution_hours"] or 0)))[:10]
+
+
+def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
+    filtered = frame
+    for query_key, column in (("status", "final_status"), ("category", "category"), ("priority", "priority"), ("assignment_group", "assignment_group")):
+        value = str(params.get(query_key, "") or "").strip()
+        if value:
+            filtered = filtered.loc[filtered[column].fillna("Unknown").astype(str) == value]
+    search = str(params.get("q", "") or "").strip().casefold()
+    if search:
+        filtered = filtered.loc[filtered["incident_id"].astype(str).str.casefold().str.contains(search, regex=False)]
+    for query_key, operator in (("start", "ge"), ("end", "le")):
+        value = str(params.get(query_key, "") or "").strip()
+        if value:
+            selected = pd.to_datetime(value, errors="coerce")
+            if pd.notna(selected):
+                opened = pd.to_datetime(filtered["opened_at"], errors="coerce")
+                filtered = filtered.loc[opened >= selected if operator == "ge" else opened < selected + pd.Timedelta(days=1)]
+    return filtered.copy()
+
+
+def filter_options(frame: pd.DataFrame) -> dict[str, list[str]]:
+    columns = {"status": "final_status", "category": "category", "priority": "priority", "assignment_group": "assignment_group"}
+    options: dict[str, list[str]] = {}
+    for key, column in columns.items():
+        values = sorted(frame[column].dropna().astype(str).unique().tolist())
+        if frame[column].isna().any() and "Unknown" not in values:
+            values.append("Unknown")
+        options[key] = values
+    return options
+
+
+def overview_metrics(frame: pd.DataFrame, report: dict[str, Any]) -> dict[str, Any]:
+    total = len(frame)
+    final_status = frame["final_status"].fillna("Unknown")
+    reassignment_rate = _rate(frame["reassignment_count"], frame["reassignment_count"] > 0)
+    reopen_rate = _rate(frame["reopen_count"], frame["reopen_count"] > 0)
+    made_sla_flag_counts = _source_flag_counts(frame["made_sla_flag"])
+    final_closed = int((final_status == "Closed").sum())
+
+    opened = pd.to_datetime(frame["opened_at"], errors="coerce")
+    trend_source = pd.DataFrame({"month": opened.dt.to_period("M")}).dropna()
+    trend_counts = trend_source["month"].value_counts().sort_index()
+    max_trend = int(trend_counts.max()) if not trend_counts.empty else 1
+    trend = [{"label": str(key), "value": int(value), "width": round(100 * int(value) / max_trend, 2)} for key, value in trend_counts.items()]
+    top_three_total = int(trend_counts.nlargest(3).sum()) if not trend_counts.empty else 0
+
+    status_counts = final_status.value_counts(dropna=False).sort_values(ascending=False)
+    status_max = int(status_counts.max()) if not status_counts.empty else 1
+    statuses = [{"label": str(key), "value": int(value), "width": round(100 * int(value) / status_max)} for key, value in status_counts.items()]
+
+    category_rows = []
+    known_categories = frame[frame["category"].notna()]
+    for category, group in known_categories.groupby("category"):
+        if len(group) < 50:
+            continue
+        duration = pd.to_numeric(group["resolution_minutes"], errors="coerce")
+        counts = pd.to_numeric(group["reassignment_count"], errors="coerce")
+        category_rows.append({
+            "category": str(category),
+            "incidents": int(len(group)),
+            "median_resolution_hours": round(float(duration.median()) / 60, 1) if duration.notna().any() else None,
+            "reassignment_rate": round(float((counts > 0).sum() / counts.notna().sum() * 100), 1) if counts.notna().any() else None,
+        })
+    categories = sorted(category_rows, key=lambda item: (item["median_resolution_hours"] is None, -(item["median_resolution_hours"] or 0)))[:8]
+    return {
+        "incident_count": total,
+        "event_count": (
+            int(pd.to_numeric(frame["event_count"], errors="coerce").fillna(0).sum())
+            if "event_count" in frame
+            else int(report.get("raw_event_count", 0))
+        ),
+        "median_resolution_hours": round((_median(frame["resolution_minutes"]) or 0) / 60, 1) if frame["resolution_minutes"].notna().any() else None,
+        "reassignment_rate": reassignment_rate,
+        "reopened_rate": reopen_rate,
+        "final_closed_rate": {"value": round(final_closed / total * 100, 1) if total else None, "numerator": final_closed, "denominator": total},
+        "made_sla_flag_counts": made_sla_flag_counts,
+        "trend": trend,
+        "top_three_month_share": round(100 * top_three_total / int(trend_counts.sum()), 1) if not trend_counts.empty else None,
+        "status_distribution": statuses,
+        "category_delays": categories,
+        "final_status_counts": {str(key): int(value) for key, value in status_counts.items()},
+        "unknown_status_count": int((final_status == "Unknown").sum()),
+        "all_final_states_closed": bool(total and final_closed == total),
+    }
+
+
+def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
+    known_reassignments = pd.to_numeric(frame["reassignment_count"], errors="coerce").dropna()
+    buckets = [
+        ("0", lambda s: s == 0),
+        ("1", lambda s: s == 1),
+        ("2–3", lambda s: s.between(2, 3)),
+        ("4+", lambda s: s >= 4),
+    ]
+    distribution = [{"label": label, "count": int(fn(known_reassignments).sum())} for label, fn in buckets]
+    reassignment_values = pd.to_numeric(frame["reassignment_count"], errors="coerce")
+    reopen_values = pd.to_numeric(frame["reopen_count"], errors="coerce")
+    reassigned = (reassignment_values > 0).where(reassignment_values.notna(), pd.NA)
+    reopened = (reopen_values > 0).where(reopen_values.notna(), pd.NA)
+    prepared = frame.assign(reassigned=reassigned, _reopened_for_analysis=reopened)
+    return {
+        "distribution": distribution,
+        "reassigned_rate": _rate(pd.to_numeric(frame["reassignment_count"], errors="coerce"), reassigned),
+        "reopened_rate": _rate(pd.to_numeric(frame["reopen_count"], errors="coerce"), reopened),
+        "resolution_by_reassignment": _duration_comparison(prepared, "reassigned"),
+        "resolution_by_reopen": _duration_comparison(prepared.rename(columns={"_reopened_for_analysis": "reopened_group"}), "reopened_group"),
+        "resolution_by_reassignment_samples": _duration_sample_sizes(prepared, "reassigned"),
+        "resolution_by_reopen_samples": _duration_sample_sizes(prepared.rename(columns={"_reopened_for_analysis": "reopened_group"}), "reopened_group"),
+        "known_reassignment_records": int(known_reassignments.shape[0]),
+        "unknown_reassignment_records": int(frame["reassignment_count"].isna().sum()),
+        "known_reopen_records": int(frame["reopen_count"].notna().sum()),
+    }
+
+
+def sla_analysis(frame: pd.DataFrame) -> dict[str, Any]:
+    durations = pd.to_numeric(frame["resolution_minutes"], errors="coerce") / 60
+    buckets = [("Under 4 hours", 0, 4), ("4–24 hours", 4, 24), ("1–3 days", 24, 72), ("Over 3 days", 72, float("inf"))]
+    distribution = []
+    for label, low, high in buckets:
+        mask = (durations >= low) & (durations < high)
+        distribution.append({"label": label, "count": int(mask.sum())})
+
+    groups = []
+    grouped = frame.groupby("priority", dropna=False)
+    for priority, group in grouped:
+        flag_counts = _source_flag_counts(group["made_sla_flag"])
+        groups.append({
+            "priority": str(priority) if pd.notna(priority) else "Unknown",
+            "incidents": int(len(group)),
+            "median_resolution_hours": round((_median(group["resolution_minutes"]) or 0) / 60, 1) if group["resolution_minutes"].notna().any() else None,
+            "made_sla_flag_true": flag_counts["true"],
+            "made_sla_flag_false": flag_counts["false"],
+            "made_sla_flag_unknown": flag_counts["unknown"],
+        })
+    groups.sort(key=lambda row: row["priority"])
+    return {
+        "resolution_distribution": distribution,
+        "median_resolution_hours": round(float(durations.median()), 1) if durations.notna().any() else None,
+        "made_sla_flag_counts": _source_flag_counts(frame["made_sla_flag"]),
+        "sla_flag_disagreements": int(frame["sla_flag_changed_during_lifecycle"].fillna(False).sum()),
+        "by_priority": groups,
+        "by_category": _group_resolution(frame, "category"),
+        "by_assignment_group": _group_resolution(frame, "assignment_group"),
+        "thresholds_hours": [4, 24, 72],
+    }
+
+
+def incident_timeline(events: pd.DataFrame, incident_id: str) -> list[dict[str, Any]]:
+    selected = events.loc[events["incident_id"].astype(str) == str(incident_id)].copy()
+    selected = selected.sort_values(["event_at", "sys_mod_count", "source_row"], na_position="first")
+    return [
+        {
+            "source_row": int(row.source_row),
+            "at": row.event_at,
+            "state": row.incident_state if pd.notna(row.incident_state) else "Unknown",
+            "assignment_group": row.assignment_group if pd.notna(row.assignment_group) else "Unknown",
+            "reassignments": int(row.reassignment_count) if pd.notna(row.reassignment_count) else None,
+            "reopens": int(row.reopen_count) if pd.notna(row.reopen_count) else None,
+            "made_sla_flag": row.made_sla if pd.notna(row.made_sla) else None,
+        }
+        for row in selected.itertuples(index=False)
+    ]
+
+
+def json_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    safe = frame.astype(object).where(pd.notna(frame), None)
+    return safe.to_dict(orient="records")

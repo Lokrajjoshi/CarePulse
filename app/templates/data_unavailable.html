@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Dataset setup required · CarePulse{% endblock %}
+{% block content %}
+<section class="empty-panel setup-panel"><p class="eyebrow">DATASET SETUP REQUIRED</p><h1>No analytics data has been prepared</h1><p>CarePulse does not create substitute or sample incidents. Download the public UCI event log and run the documented preparation step to build the local analysis files.</p><ol class="setup-steps"><li><code>python scripts/download_uci_dataset.py</code></li><li><code>python -m src.data_preparation</code></li><li>Refresh this page.</li></ol><a class="button button-primary" href="/methodology">Read source and method</a></section>
+{% endblock %}

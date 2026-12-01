@@ -1,0 +1,104 @@
+import pandas as pd
+import pytest
+
+from src.data_preparation import SOURCE_COLUMNS, prepare_frames
+
+
+def event(incident, state, updated, mod, **changes):
+    row = {column: "?" for column in SOURCE_COLUMNS}
+    row.update({
+        "number": incident,
+        "incident_state": state,
+        "active": "false" if state == "Closed" else "true",
+        "reassignment_count": "0",
+        "reopen_count": "0",
+        "sys_mod_count": str(mod),
+        "made_sla": "true",
+        "opened_at": "01/01/2020 08:00",
+        "sys_updated_at": updated,
+        "contact_type": "Phone",
+        "category": "Category A",
+        "subcategory": "Subcategory A",
+        "impact": "2 - Medium",
+        "urgency": "2 - Medium",
+        "priority": "3 - Moderate",
+        "assignment_group": "Group A",
+    })
+    row.update(changes)
+    return row
+
+
+@pytest.fixture
+def raw_events():
+    return pd.DataFrame([
+        event("INC-A", "Active", "01/01/2020 08:00", 0),
+        event("INC-A", "Resolved", "01/01/2020 10:00", 1,
+              reassignment_count="1", resolved_at="01/01/2020 10:00"),
+        event("INC-A", "Closed", "01/01/2020 12:00", 2,
+              reassignment_count="2", reopen_count="1", made_sla="false",
+              resolved_at="01/01/2020 10:00", closed_at="01/01/2020 12:00"),
+        event("INC-B", "Resolved", "02/01/2020 13:00", 0,
+              opened_at="02/01/2020 10:00", resolved_at="02/01/2020 13:00"),
+    ])
+
+
+def test_aggregation_creates_exactly_one_incident_row_and_preserves_event_rows(raw_events):
+    incidents, events, report = prepare_frames(raw_events)
+    assert len(incidents) == 2
+    assert incidents["incident_id"].is_unique
+    assert len(events) == report["raw_event_count"] == 4
+    assert incidents.set_index("incident_id").loc["INC-A", "event_count"] == 3
+    assert report["unique_incident_count"] == report["derived_incident_records"] == 2
+
+
+def test_reassignment_reopen_and_raw_source_flag_are_aggregated(raw_events):
+    incidents, _, _ = prepare_frames(raw_events)
+    case = incidents.set_index("incident_id").loc["INC-A"]
+    assert case["reassignment_count"] == 2
+    assert case["reopen_count"] == 1
+    assert bool(case["reopened"]) is True
+    assert bool(case["made_sla_flag"]) is False
+    assert bool(case["sla_flag_changed_during_lifecycle"]) is True
+
+
+def test_resolution_and_closure_durations_are_distinct_and_in_minutes(raw_events):
+    incidents, _, _ = prepare_frames(raw_events)
+    cases = incidents.set_index("incident_id")
+    assert cases.loc["INC-A", "resolution_minutes"] == 120
+    assert cases.loc["INC-A", "closure_minutes"] == 240
+    assert cases.loc["INC-B", "resolution_minutes"] == 180
+    assert pd.isna(cases.loc["INC-B", "closure_minutes"])
+
+
+def test_status_comes_from_latest_observed_event(raw_events):
+    incidents, _, report = prepare_frames(raw_events)
+    states = incidents.set_index("incident_id")["final_status"]
+    assert states["INC-A"] == "Closed"
+    assert states["INC-B"] == "Resolved"
+    assert report["final_status_counts"] == {"Closed": 1, "Resolved": 1}
+
+
+def test_identical_source_rows_are_counted_and_retained(raw_events):
+    duplicate = raw_events.iloc[[3]]
+    source = pd.concat([raw_events, duplicate], ignore_index=True)
+    incidents, events, report = prepare_frames(source)
+    assert report["exact_duplicate_rows"] == 1
+    assert report["duplicate_rows_preserved"] == 1
+    assert len(events) == 5
+    assert incidents.set_index("incident_id").loc["INC-B", "event_count"] == 2
+
+
+def test_rows_without_incident_id_are_reported_and_excluded(raw_events):
+    missing_id = raw_events.iloc[[0]].copy()
+    missing_id.loc[:, "number"] = pd.NA
+    source = pd.concat([raw_events, missing_id], ignore_index=True)
+    incidents, events, report = prepare_frames(source)
+    assert len(incidents) == 2
+    assert len(events) == 4
+    assert report["missing_incident_id_rows_dropped"] == 1
+    assert report["raw_event_count"] == 5
+
+
+def test_missing_required_source_field_fails_clearly(raw_events):
+    with pytest.raises(ValueError, match="missing required columns"):
+        prepare_frames(raw_events.drop(columns=["number"]))

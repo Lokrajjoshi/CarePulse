@@ -1,9 +1,20 @@
 .venv/
+.venv-*/
 __pycache__/
 *.pyc
 .env
 *.db
+# Ignored local legacy artifact; the active UCI app reads prepared CSV/JSON only.
+preview-run.db
 data/exports/*.csv
 data/exports/*.xlsx
+data/raw/*
+!data/raw/DATA_SOURCE.md
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
 .pytest_cache/
+.codex-preview/
+archive/
+Website.txt
 

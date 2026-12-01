@@ -1,57 +1,53 @@
-{% macro nav_link(href, icon, label, match='') -%}
-{% set active_match = match or href %}
-<a class="side-link{% if request.url.path == href or request.url.path.startswith(active_match) %} is-active{% endif %}" href="{{ href }}"><span class="nav-icon">{{ icon }}</span>{{ label }}</a>
-{%- endmacro %}
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0d1b2a">
-  <title>CarePulse | Experience Intelligence</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261002">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Academic analysis of the public UCI IT incident event log.">
+  <title>{% block title %}CarePulse · IT Support Incident Analytics{% endblock %}</title>
+  <link rel="stylesheet" href="/static/research.css?v=uci498-3">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to analysis</a>
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="/"><span class="brand-mark">CP</span><span>CarePulse<small>experience intelligence</small></span></a>
-      <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="carepulse-navigation">Menu <span>☰</span></button>
-      <div id="carepulse-navigation">
-      <div class="side-label">OVERVIEW</div>
-      {{ nav_link('/dashboard', '◈', 'Executive Overview') }}
-      {{ nav_link('/story', '✦', 'CarePulse Story') }}
-      <div class="side-label">CUSTOMER INTELLIGENCE</div>
-      {{ nav_link('/journey', '⌁', 'Customer Journey') }}
-      {{ nav_link('/risk-monitor', '!', 'Experience Risk Monitor') }}
-      {{ nav_link('/sentiment', '~', 'Sentiment Journey') }}
-      <div class="side-label">SERVICE QUALITY</div>
-      {{ nav_link('/promise-wait', '◷', 'Promise & Wait Analytics') }}
-      {{ nav_link('/dsat-drivers', '△', 'DSAT Driver Analysis') }}
-      {{ nav_link('/recovery', '↗', 'Intervention & Recovery') }}
-      <div class="side-label">OPERATIONS</div>
-      {{ nav_link('/agent/CP-00006', '+', 'Agent Workspace', '/agent/') }}
-      {{ nav_link('/customer/CP-00006', '○', 'Customer View', '/customer/') }}
-      <div class="side-label">INTELLIGENCE</div>
-      {{ nav_link('/recommendations', '✧', 'Business Recommendations') }}
-      {{ nav_link('/explorer', '▤', 'Data Explorer') }}
-      <div class="side-label">SYSTEM</div>
-      {{ nav_link('/methodology', '◇', 'Methodology') }}
-      {{ nav_link('/docs', '↗', 'API Documentation') }}
-      <div class="sidebar-bottom"><span class="pulse-dot"></span><div><strong>Demo environment</strong><small>Synthetic data only</small></div></div>
-      </div>
+    <aside class="sidebar" id="site-navigation">
+      <a class="brand" href="/" aria-label="CarePulse overview">
+        <span class="brand-mark" aria-hidden="true">CP</span>
+        <span><strong>CarePulse</strong><small>IT SUPPORT ANALYTICS</small></span>
+      </a>
+      <p class="sidebar-label">RESEARCH WORKSPACE</p>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a href="/" {% if request.url.path in ['/', '/overview', '/dashboard'] %}aria-current="page"{% endif %}><span>01</span>Overview</a>
+        <a href="/tickets" {% if request.url.path.startswith('/tickets') or request.url.path in ['/explorer', '/cases'] %}aria-current="page"{% endif %}><span>02</span>Ticket Explorer</a>
+        <a href="/reassignments" {% if request.url.path == '/reassignments' %}aria-current="page"{% endif %}><span>03</span>Reassignments &amp; Reopenings</a>
+        <a href="/sla" {% if request.url.path == '/sla' %}aria-current="page"{% endif %}><span>04</span>Resolution Analysis</a>
+        <a href="/methodology" {% if request.url.path == '/methodology' %}aria-current="page"{% endif %}><span>05</span>Methodology &amp; Dataset</a>
+      </nav>
+      <div class="sidebar-source"><span class="source-dot"></span><div><strong>Public historical data</strong><small>UCI Machine Learning Repository · #498</small></div></div>
     </aside>
-    <div class="content-shell">
-      <header class="topbar"><div><span class="crumb">CARE OPERATIONS</span><span class="crumb-sep">/</span><span class="crumb-current">Live workspace</span></div><div class="top-actions"><span class="system-status"><span class="online-dot"></span>SQLite connected</span><a href="/docs" class="top-link">API docs ↗</a></div></header>
-      <main>{% block content %}{% endblock %}</main>
+    <div class="main-column">
+      <header class="topbar">
+        <button class="mobile-menu" type="button" aria-controls="site-navigation" aria-expanded="false">Menu</button>
+        <div class="breadcrumb"><span>CarePulse</span><b>/</b><span>Incident research</span></div>
+        <div class="topbar-right"><span class="dataset-pill">Historical dataset · analysed locally</span><a href="/methodology">Dataset &amp; method</a><a href="/docs" target="_blank" rel="noopener">API reference ↗</a></div>
+      </header>
+      <main id="main-content" class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="site-footer"><span>CarePulse · MCA research prototype</span><span>UCI #498 · CC BY 4.0</span></footer>
     </div>
   </div>
-  <div class="page-loader" role="status" aria-live="polite" aria-hidden="true"><span class="loader-orbit"><span></span></span><strong>Loading CarePulse</strong><small>Preparing the experience view...</small></div>
-  <a href="/assistant" class="assistant-launcher" aria-label="Open CX Assistant">✦ CX Assistant</a>
-  <a href="/insights" class="insights-launcher" aria-label="Open Agent and Team Insights">▥ Agent &amp; Team Insights</a>
-  <button class="theme-toggle" type="button" aria-label="Switch colour theme" aria-pressed="false"><span class="theme-icon">◐</span><span class="theme-label">Dark mode</span></button>
-  {% if request.state.user %}<div class="session-control"><span>{{request.state.user.display_name}} · {{request.state.user.role|replace('_',' ')|title}}</span><form method="post" action="/logout" class="logout-form"><button class="logout-button" type="submit">Sign out</button></form></div>{% endif %}
-  <script>(function(){const key="carepulse-theme",root=document.documentElement,button=document.querySelector(".theme-toggle"),saved=localStorage.getItem(key);if(saved)root.dataset.theme=saved;function sync(){const dark=root.dataset.theme==="dark";button.setAttribute("aria-pressed",String(dark));button.querySelector(".theme-icon").textContent=dark?"☀":"◐";button.querySelector(".theme-label").textContent=dark?"Light mode":"Dark mode"}sync();button.addEventListener("click",function(){root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";localStorage.setItem(key,root.dataset.theme);sync()})})();</script>
-  <script>(function(){const loader=document.querySelector(".page-loader");if(!loader)return;const show=()=>{loader.classList.add("is-visible");loader.setAttribute("aria-hidden","false")};const hide=()=>{loader.classList.remove("is-visible");loader.setAttribute("aria-hidden","true")};window.addEventListener("pageshow",hide);document.addEventListener("click",function(event){const link=event.target.closest("a[href]");if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==="_blank"||link.hasAttribute("download"))return;const url=new URL(link.href,location.href);if(url.origin===location.origin&&url.pathname!==location.pathname)show()});document.addEventListener("submit",function(event){if(!event.target.checkValidity())return;show();const submitter=event.submitter||event.target.querySelector("button[type=submit]");if(submitter){submitter.disabled=true;submitter.setAttribute("aria-busy","true");submitter.textContent="Working..."}});document.querySelectorAll("table").forEach(function(table){const body=table.querySelector("tbody");if(body&&!body.querySelector("tr")){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=table.querySelectorAll("thead th").length||1;cell.className="empty-state-cell";cell.innerHTML="<strong>No records to show</strong><span>Try changing the filters or check back when data is available.</span>";row.appendChild(cell);body.appendChild(row)}})})();</script>
-  <script>(function(){const sidebar=document.querySelector(".sidebar"),toggle=document.querySelector(".mobile-nav-toggle");if(!sidebar||!toggle)return;toggle.addEventListener("click",function(){const open=sidebar.classList.toggle("nav-open");toggle.setAttribute("aria-expanded",String(open));toggle.firstChild.textContent=open?"Close ":"Menu ";toggle.querySelector("span").textContent=open?"×":"☰"})})();</script>
+  <script>
+    (() => {
+      const button = document.querySelector('.mobile-menu');
+      const sidebar = document.querySelector('.sidebar');
+      if (!button || !sidebar) return;
+      button.addEventListener('click', () => {
+        const open = sidebar.classList.toggle('is-open');
+        button.setAttribute('aria-expanded', String(open));
+        button.textContent = open ? 'Close menu' : 'Menu';
+      });
+    })();
+  </script>
 </body>
 </html>

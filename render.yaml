@@ -3,6 +3,6 @@ services:
     name: carepulse
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python scripts/initialise_database.py && python scripts/reset_demo.py
+    buildCommand: pip install -r requirements.txt && python scripts/download_uci_dataset.py && python -m src.data_preparation
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health

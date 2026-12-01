@@ -1,0 +1,128 @@
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from src.research_analytics import ResearchDataset
+
+
+@pytest.fixture
+def sample_dataset():
+    incidents = pd.DataFrame([{
+        "incident_id": "INC-TEST-1",
+        "opened_at": pd.Timestamp("2020-01-01 08:00"),
+        "resolved_at": pd.Timestamp("2020-01-01 10:00"),
+        "closed_at": pd.Timestamp("2020-01-01 11:00"),
+        "final_updated_at": pd.Timestamp("2020-01-01 11:00"),
+        "final_state": "Closed",
+        "final_status": "Closed",
+        "active": False,
+        "event_count": 2,
+        "reassignment_count": 1,
+        "reopen_count": 0,
+        "reopened": False,
+        "resolution_minutes": 120.0,
+        "closure_minutes": 180.0,
+        "made_sla_flag": True,
+        "priority": "3 - Moderate",
+        "impact": "2 - Medium",
+        "urgency": "2 - Medium",
+        "category": "Category 1",
+        "subcategory": "Subcategory 1",
+        "assignment_group": "Group 2",
+        "contact_type": "Phone",
+        "source_row_latest": 3,
+        "sla_flag_changed_during_lifecycle": False,
+        "invalid_duration": False,
+    }])
+    events = pd.DataFrame([
+        {"source_row": 2, "incident_id": "INC-TEST-1", "event_at": pd.Timestamp("2020-01-01 08:00"), "incident_state": "Active", "active": True, "reassignment_count": 0, "reopen_count": 0, "made_sla": True, "sys_mod_count": 0, "priority": "3 - Moderate", "impact": "2 - Medium", "urgency": "2 - Medium", "category": "Category 1", "subcategory": "Subcategory 1", "assignment_group": "Group 1", "contact_type": "Phone"},
+        {"source_row": 3, "incident_id": "INC-TEST-1", "event_at": pd.Timestamp("2020-01-01 11:00"), "incident_state": "Closed", "active": False, "reassignment_count": 1, "reopen_count": 0, "made_sla": True, "sys_mod_count": 2, "priority": "3 - Moderate", "impact": "2 - Medium", "urgency": "2 - Medium", "category": "Category 1", "subcategory": "Subcategory 1", "assignment_group": "Group 2", "contact_type": "Phone"},
+    ])
+    report = {
+        "source_dataset": "UCI Incident Management Process Enriched Event Log (#498)",
+        "raw_event_count": 2,
+        "unique_incident_count": 1,
+        "derived_incident_records": 1,
+        "exact_duplicate_rows": 0,
+        "duplicate_rows_preserved": 0,
+        "missing_incident_id_rows_dropped": 0,
+        "retained_event_rows": 2,
+        "final_status_counts": {"Closed": 1},
+        "unknown_status_incidents": 0,
+        "missing_values_by_source_column": {},
+        "invalid_date_values_by_column": {},
+        "invalid_negative_duration_incidents": 0,
+        "incidents_with_changing_sla_flag": 0,
+        "resolution_timestamp_missing_incidents": 0,
+        "closure_timestamp_missing_incidents": 0,
+    }
+    return ResearchDataset(incidents=incidents, events=events, report=report)
+
+
+@pytest.fixture
+def client(monkeypatch, sample_dataset):
+    monkeypatch.setattr(main, "_load_or_none", lambda: sample_dataset)
+    with TestClient(main.app) as test_client:
+        yield test_client
+
+
+def test_all_five_pages_render_and_navigation_is_limited_to_five_sections(client):
+    for path in ("/", "/tickets", "/reassignments", "/sla", "/methodology"):
+        response = client.get(path)
+        assert response.status_code == 200
+    overview = client.get("/").text
+    assert "IT Support Incident Analytics" in overview
+    assert "UCI #498" in overview
+    assert "Historical public IT incident event-log dataset" in overview
+    assert overview.count("aria-current=\"page\"") == 1
+    assert "CRM side panel" not in overview
+    assert "Revenue preserved" not in overview
+
+
+def test_ticket_search_and_real_source_timeline(client):
+    response = client.get("/tickets/INC-TEST-1")
+    assert response.status_code == 200
+    assert "INC-TEST-1" in response.text
+    assert "Incident timeline" in response.text
+    assert "Source CSV row 2" in response.text
+    assert "Source CSV row 3" in response.text
+    assert "No incidents match your search" not in response.text
+    assert "Back to results" in response.text
+    assert "source made_sla flag" in response.text
+    assert "SLA met" not in response.text
+    api_result = client.get("/api/v1/incidents/INC-TEST-1").json()
+    assert api_result["incident"]["made_sla_flag"] is True
+    assert "sla_met" not in api_result["incident"]
+    assert api_result["timeline"][0]["made_sla_flag"] is True
+    search = client.get("/tickets", params={"q": "INC-TEST-1"})
+    assert '/tickets/INC-TEST-1?q=INC-TEST-1' in search.text
+    assert client.get("/tickets/INC-MISSING").status_code == 404
+
+
+def test_api_only_exposes_dataset_supported_measures(client):
+    result = client.get("/api/v1/overview").json()
+    assert result["metrics"]["incident_count"] == 1
+    assert result["metrics"]["event_count"] == 2
+    keys = set(result["metrics"])
+    assert not keys.intersection({"csat", "dsat", "nps", "recovery_rate", "revenue", "mrr"})
+    assert result["metrics"]["made_sla_flag_counts"] == {"true": 1, "false": 0, "unknown": 0}
+    assert "sla_breach_rate" not in result["metrics"]
+    assert "sla_met" not in result["metrics"]
+    assert "Source-provided made_sla flag" in client.get("/").text
+    assert "not independently validated organisational SLA evidence" in client.get("/sla").text
+    assert "not independently validated organisational SLA evidence" in client.get("/methodology").text
+    assert client.get("/api/v1/incidents/INC-TEST-1").status_code == 200
+    assert client.get("/api/v1/incidents/INC-MISSING").status_code == 404
+    assert client.get("/api/metrics/overview").status_code == 404
+
+
+def test_app_shows_setup_state_when_prepared_dataset_is_absent(monkeypatch):
+    monkeypatch.setattr(main, "_load_or_none", lambda: None)
+    with TestClient(main.app) as test_client:
+        response = test_client.get("/")
+        health = test_client.get("/health").json()
+    assert response.status_code == 503
+    assert "No analytics data has been prepared" in response.text
+    assert "does not create substitute or sample incidents" in response.text
+    assert health["dataset_ready"] is False

@@ -1,56 +1,86 @@
-# CarePulse
+# CarePulse — IT Support Incident Analytics
 
-CarePulse is a synthetic, industry-neutral customer-experience intervention prototype. It asks three questions: what is happening to the customer, what is happening right now, and what should the business improve?
+**Provisional academic research title:** *An Analysis of IT Support Ticket Reassignments, Reopenings, and Resolution Time*.
 
-## What is included
+The title is provisional and requires faculty confirmation. CarePulse is a reproducible analytical prototype that helps inspect relationships between IT-support incident histories and observed resolution time using the public UCI Incident Management Process Enriched Event Log. It does not generate tickets or predict live incidents.
 
-- FastAPI backend with SQLite demo mode and PostgreSQL-compatible SQLAlchemy configuration.
-- Jinja customer, agent, case explorer, and executive dashboard pages.
-- 3,000 fixed-seed synthetic cases across eight industries, with interactions, sentiment journeys, promises, interventions, and feedback.
-- Explainable silent-wait, customer-effort, experience-risk, recovery, and next-best-care calculations.
-- Offline CX Intelligence Assistant, sentiment signal workflow, and event-driven Integration Simulator.
-- Signed demo login with Admin, CX Manager, Business Manager, Agent, and Customer roles.
-- Organisation-scoped records, configurable risk thresholds, audit events, friendly error states, tracked recovery actions, and CI checks.
-- SQL learning queries, analytics exports, Power BI model/DAX/setup assets, Postman collection, Java/Selenium starter suite, and Azure architecture notes.
+## Dataset and attribution
 
-## Quick setup
+The source is the [UCI Incident Management Process Enriched Event Log](https://archive.ics.uci.edu/dataset/498/incident+management+process+enriched+event+log), DOI [10.24432/C57S4H](https://doi.org/10.24432/C57S4H), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Citation: Amaral, C., Fantinato, M., & Peres, S. (2018). *Incident management process enriched event log* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C57S4H.
+
+The source contains 141,712 event-log rows and 24,918 incident identifiers across 36 fields. The original archive is downloaded to `data/raw/` and preserved unchanged. Raw and prepared data are ignored by Git; the source details and preparation code are versioned. See [`data/raw/DATA_SOURCE.md`](data/raw/DATA_SOURCE.md) for field meanings, licence, retrieval date, and hash.
+
+## Local setup
+
+Use Python 3.12.10, as pinned in `.python-version`.
 
 ```powershell
-cd "C:\Users\Namraj Joshi\Desktop\CarePulse"
+cd "<CarePulse-project-folder>"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python scripts\reset_demo.py
-python -m pytest
+python scripts\download_uci_dataset.py
+python -m src.data_preparation
 python -m uvicorn app.main:app --reload
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Full beginner instructions are in `RUN_PROJECT.md`.
+Open <http://127.0.0.1:8000>. On Windows, `START_CAREPULSE.ps1` installs requirements if needed, downloads/prepares the UCI data if missing, and starts the server.
 
-## Demo access
+To reproduce the derived files from the source archive:
 
-All demo accounts use the password `carepulse-demo` and are limited to synthetic data: `admin@carepulse.demo`, `cx.manager@carepulse.demo`, `business.manager@carepulse.demo`, `agent@carepulse.demo`, and `customer@carepulse.demo`.
+```powershell
+python -m src.data_preparation
+```
 
-The Admin role can open **Organisation settings** and adjust the medium and high risk thresholds. The Agent workspace records recovery actions with owner, status, outcome, and follow-up notes. These demo accounts are not suitable for real customer data.
+The command writes `data/processed/incidents.csv`, `data/processed/events.csv`, and `data/processed/validation_report.json`. It prints row counts, missingness, final-state counts, and validation checks. These generated files are local and excluded from Git.
 
-## Production-readiness status
+`preview-run.db` may remain as an ignored local legacy artifact from the retired synthetic preview. The active UCI application does not open or depend on it; it reads only the prepared files under `data/processed/`.
 
-CarePulse is a production-oriented foundation, not a claim that a production deployment is complete. It has signed sessions, role checks, tenant-scoped queries, validation, audit records, configurable thresholds, PostgreSQL-compatible SQLAlchemy configuration, reports, and automated tests. Before handling real customer information, an organisation still needs managed PostgreSQL, a managed identity provider or hardened account lifecycle, encryption and key management, backups and restore drills, monitoring and alerting, rate limiting at the edge, webhook authentication, retention policy, security review, and validation against labelled conversations and survey outcomes.
+The downloader checks the archive SHA-256 against the cited source version recorded in `data/raw/DATA_SOURCE.md`; a changed archive is rejected so the project cannot silently analyse a different file under the same dataset number.
 
-Set `APP_ENV=production`, provide a long random `SECRET_KEY`, and set `DATABASE_URL` to the managed PostgreSQL connection string. Never commit these values. Render can continue running the synthetic free demo, but the free instance may sleep after inactivity and should not be treated as an always-on production service.
+## Application sections
 
-## Important limitations
+1. **Overview** — incident volume, median resolution duration, reassignment/reopening rates, raw source-flag counts, monthly arrivals, final state, and category comparisons.
+2. **Ticket Explorer** — search by incident identifier, filter available source fields, paginate records, and inspect source-row timelines.
+3. **Reassignment & Reopening** — count distributions and resolution-time comparisons, described as observed associations.
+4. **Resolution Analysis** — resolution-time distributions, duration comparisons, and raw source-provided `made_sla` flag counts. Duration buckets are descriptive ranges, not invented organisational thresholds.
+5. **Methodology & Dataset** — citation, licence, validation report, feature rules, limitations, and reproducibility steps.
 
-The data is synthetic and deliberately patterned for learning. Associations are not causal evidence. VADER is a lightweight demonstration, not a reliable measure of emotion. The production-style recommendation remains rule-based. No `.pbix` file is fabricated; build instructions and exports are in `powerbi/`. In `APP_ENV=demo`, reviewers can browse the synthetic workspace without signing in; login and role enforcement remain enabled for `APP_ENV=production`.
+## Preparation and measurement rules
 
-## Architecture
+## Research scope
 
-Browser -> FastAPI/Jinja -> SQLAlchemy -> SQLite or PostgreSQL. Analytics modules consume the same relational records. See `docs/ARCHITECTURE.md`.
+- Primary outcome: observed resolution time.
+- Secondary outcome: observed closure time.
+- Main explanatory variables: reassignment and reopening counts.
+- Comparison dimensions: priority, anonymised category, and anonymised assignment group.
+- Supporting artefact: event-level incident timeline.
+- Supporting limitation analysis: raw `made_sla` flag only.
 
-## Zero-cost baseline
+- A source log row is not a unique incident. The preparation step derives one record per `number` while retaining the row-level history separately.
+- Final status and final attributes come from the latest observed row ordered by `sys_updated_at`, `sys_mod_count`, then original CSV row position.
+- `reassignment_count` and `reopen_count` are the maximum documented cumulative values across an incident’s event rows.
+- `made_sla` is retained as the last known source-provided true/false/missing value. Published descriptions conflict, and the original ServiceNow schema is unavailable. CarePulse reports raw flag counts only: the field is not interpreted as SLA compliance, success, or breach and is not independently validated organisational SLA evidence.
+- Resolution duration is `resolved_at - opened_at`; closure duration is `closed_at - opened_at`. Missing and negative durations are not imputed.
+- Exact equal-valued source rows are retained. UCI notes that rows may be equal because the event log omits some process attributes; equal visible fields do not prove duplicate events.
+- No ticket-creation prediction is trained or presented. Final-state and lifecycle attributes are retrospective outcomes and would leak future information into an intake-time model.
 
-The complete local project runs for free with Python, FastAPI, SQLite, and open-source libraries. It does not require an external LLM or paid API. See `docs/ZERO_COST_ARCHITECTURE.md` and `docs/PUBLIC_DEMO.md`.
+## Limitations
 
-## Metrics and security notes
+The dataset is anonymised historical data from one IT company’s ServiceNow-based incident process. The prepared `opened_at` values range from 29 February 2016 to 16 February 2017. All 24,918 incidents in this extract have a latest observed state marked `Closed`; this is the extract’s recorded end state, not proof every original service case closed, met SLA, or had a positive customer outcome. The dataset contains no customer conversation text, CSAT, DSAT, NPS, revenue, MRR, or intervention outcome. Missing source fields remain unknown. Group and category names are anonymised. Comparisons show associations, not causation, and results should not be generalised to all organisations.
 
-The calculations used by pages, APIs, and reports live in `src/metrics.py`, `src/risk_engine.py`, and `src/analytics.py`. Risk bands use organisation thresholds, while the Assistant is bounded to CarePulse records and returns unsupported-question responses instead of inventing facts. Audit records do not store passwords or message contents.
+## Tests
+
+```powershell
+python -m pytest -q
+```
+
+Tests cover raw-to-incident aggregation, source-row preservation, reassignment/reopen logic, timestamp durations, filter behavior, KPI calculations, route rendering, and the absence of synthetic recovery or satisfaction outputs.
+
+Previous CX demo documentation and analysis assets are kept under [`archive/pre-uci-cx-prototype/`](archive/pre-uci-cx-prototype/). They are historical material, not current application functionality or research evidence.
+
+## Deployment
+
+The Render build downloads the cited public archive and prepares the derived files before startup. The service is an academic analytics prototype, not an operational incident-management system. It does not connect to ServiceNow or other CRMs, ingest live incidents, or make automated support decisions.

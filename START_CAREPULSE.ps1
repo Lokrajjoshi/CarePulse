@@ -1,9 +1,21 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-if (-not (Test-Path '.venv\Scripts\python.exe')) { python -m venv .venv }
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-& .\.venv\Scripts\python.exe scripts\initialise_database.py
-if (-not (Test-Path 'carepulse_demo.db')) { & .\.venv\Scripts\python.exe scripts\reset_demo.py }
+$pythonPath = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+if (-not (Test-Path $pythonPath)) {
+  python -m venv .venv
+}
+try {
+  $pythonVersion = & $pythonPath --version 2>&1
+  if ($LASTEXITCODE -ne 0) { throw 'Python launcher returned an error.' }
+} catch {
+  throw 'The project .venv is stale or invalid. Install Python 3.12.10, then recreate .venv using the README setup steps.'
+}
+& $pythonPath -m pip install -r requirements.txt
+if (-not (Test-Path 'data\raw\incident_management_process_enriched_event_log.zip')) {
+  & $pythonPath scripts\download_uci_dataset.py
+}
+if (-not (Test-Path 'data\processed\incidents.csv')) {
+  & $pythonPath -m src.data_preparation
+}
 Write-Host 'CarePulse is starting at http://127.0.0.1:8000. Stop with Ctrl+C.'
-& .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
-
+& $pythonPath -m uvicorn app.main:app --reload
