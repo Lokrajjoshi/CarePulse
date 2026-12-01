@@ -1,4 +1,4 @@
-<form class="filter-bar" method="get" action="{{ request.url.path }}" aria-label="Filter incident records">
+<form class="filter-bar" method="get" action="{{ request.url.path }}" aria-label="Filter incident records" data-filter-form>
   {% if include_search %}<label>Incident ID<input type="search" name="q" value="{{ filters.get('q','') }}" placeholder="e.g. INC0000045" autocomplete="off"></label>{% endif %}
   <label>Final status<select name="status"><option value="">All statuses</option>{% for value in filter_options.status %}<option value="{{value}}" {% if filters.get('status') == value %}selected{% endif %}>{{value}}</option>{% endfor %}</select></label>
   <label>Category<select name="category"><option value="">All categories</option>{% for value in filter_options.category %}<option value="{{value}}" {% if filters.get('category') == value %}selected{% endif %}>{{value}}</option>{% endfor %}</select></label>
@@ -6,5 +6,6 @@
   <label>Assignment group<select name="assignment_group"><option value="">All groups</option>{% for value in filter_options.assignment_group %}<option value="{{value}}" {% if filters.get('assignment_group') == value %}selected{% endif %}>{{value}}</option>{% endfor %}</select></label>
   <label>Opened from<input type="date" name="start" value="{{filters.get('start','')}}"></label>
   <label>Opened to<input type="date" name="end" value="{{filters.get('end','')}}"></label>
-  <div class="filter-actions"><button class="button button-primary" type="submit">Apply filters</button><a class="button button-quiet" href="{{request.url.path}}">Clear</a></div>
+  <div class="filter-actions"><button class="button button-primary" type="submit">Apply filters</button><a class="button button-quiet" href="{{request.url.path}}">Reset filters</a></div>
 </form>
+<p class="filter-help" data-filter-status role="status">Choose one or more filters, then select <strong>Apply filters</strong> to update the analysis.</p>

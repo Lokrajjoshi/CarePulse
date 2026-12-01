@@ -72,9 +72,9 @@ def test_all_five_pages_render_and_navigation_is_limited_to_five_sections(client
         response = client.get(path)
         assert response.status_code == 200
     overview = client.get("/").text
-    assert "IT Support Incident Analytics" in overview
+    assert "Understand how incidents move, reopen, and reach resolution" in overview
     assert "UCI #498" in overview
-    assert "Historical public IT incident event-log dataset" in overview
+    assert "Historical incident records" in overview
     assert overview.count("aria-current=\"page\"") == 1
     assert "CRM side panel" not in overview
     assert "Revenue preserved" not in overview
@@ -115,6 +115,25 @@ def test_api_only_exposes_dataset_supported_measures(client):
     assert client.get("/api/v1/incidents/INC-TEST-1").status_code == 200
     assert client.get("/api/v1/incidents/INC-MISSING").status_code == 404
     assert client.get("/api/metrics/overview").status_code == 404
+
+
+def test_navigation_and_filter_controls_are_plain_language_and_explicit(client):
+    overview = client.get("/").text
+    assert "Understand how incidents move, reopen, and reach resolution" in overview
+    assert "UCI #498" in overview
+    assert 'data-filter-form' in overview
+    assert "Apply filters" in overview
+    assert "Reset filters" in overview
+    assert 'data-filter-status' in overview
+    assert "Technical documentation" in overview
+    assert "API reference" not in overview
+
+
+def test_filter_query_parameters_remain_reproducible(client):
+    response = client.get("/tickets", params={"q": "INC-TEST-1", "page": 1})
+    assert response.status_code == 200
+    assert "INC-TEST-1" in response.text
+    assert "/tickets/INC-TEST-1?q=INC-TEST-1" in response.text
 
 
 def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):

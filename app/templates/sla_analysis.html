@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Resolution Analysis · CarePulse{% endblock %}
 {% block content %}
-<section class="page-heading compact-heading"><div><p class="eyebrow">TIME TO RESOLUTION · SOURCE FIELD VALUES</p><h1>Resolution Analysis</h1><p class="lead">Review observed resolution duration and the secondary source-provided <code>made_sla</code> flag values.</p></div><span class="plain-badge">{{filtered_count|format_number}} incidents in view</span></section>
+<section class="page-heading compact-heading"><div><p class="eyebrow">OBSERVED RESOLUTION TIME</p><h1>Resolution Analysis</h1><p class="lead">Review observed resolution time and the source-provided <code>made_sla</code> flag.</p></div><span class="plain-badge">{{filtered_count|format_number}} incidents in view</span></section>
 <section class="filter-section"><h2>Filter the analysis</h2><p>All charts use the incident records selected by these filters.</p>{% set include_search = false %}{% include "_filters.html" %}</section>
 {% if filtered_count %}
 <section class="kpi-grid two-kpis"><article class="kpi-card"><span>Median time to resolution</span><strong>{% if analysis.median_resolution_hours is not none %}{{analysis.median_resolution_hours}}<small>hours</small>{% else %}Not available{% endif %}</strong><small>opened_at to resolved_at; missing or invalid dates are excluded</small></article><article class="kpi-card"><span>Source-provided made_sla flag</span><strong>{{analysis.made_sla_flag_counts.true|format_number}} true · {{analysis.made_sla_flag_counts.false|format_number}} false</strong><small>{{analysis.made_sla_flag_counts.unknown|format_number}} unknown; raw values, not an SLA compliance KPI</small></article></section>

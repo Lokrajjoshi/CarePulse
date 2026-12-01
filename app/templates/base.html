@@ -29,7 +29,7 @@
       <header class="topbar">
         <button class="mobile-menu" type="button" aria-controls="site-navigation" aria-expanded="false">Menu</button>
         <div class="breadcrumb"><span>CarePulse</span><b>/</b><span>Incident research</span></div>
-        <div class="topbar-right"><span class="dataset-pill">Historical dataset · analysed locally</span><a href="/methodology">Dataset &amp; method</a><a href="/docs" target="_blank" rel="noopener">API reference ↗</a></div>
+        <div class="topbar-right"><span class="dataset-pill">Historical data</span><a href="/methodology">Dataset &amp; method</a><a class="developer-link" href="/docs" target="_blank" rel="noopener">Technical documentation ↗</a></div>
       </header>
       <main id="main-content" class="page-content">
         {% block content %}{% endblock %}
@@ -46,6 +46,15 @@
         const open = sidebar.classList.toggle('is-open');
         button.setAttribute('aria-expanded', String(open));
         button.textContent = open ? 'Close menu' : 'Menu';
+      });
+      document.querySelectorAll('[data-filter-form]').forEach((form) => {
+        form.addEventListener('submit', () => {
+          form.setAttribute('aria-busy', 'true');
+          const submit = form.querySelector('button[type="submit"]');
+          const status = form.parentElement.querySelector('[data-filter-status]');
+          if (submit) { submit.disabled = true; submit.textContent = 'Applying filters...'; }
+          if (status) status.textContent = 'Updating the analysis...';
+        });
       });
     })();
   </script>
