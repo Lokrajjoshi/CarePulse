@@ -1,4 +1,4 @@
-name: CarePulse checks
+name: CarePulse UCI checks
 
 on:
   push:
@@ -9,14 +9,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      APP_ENV: demo
-      SECRET_KEY: ci-only-carepulse-secret
-      DATABASE_URL: sqlite:///./carepulse_ci.db
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.10"
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q tests
