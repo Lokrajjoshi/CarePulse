@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Reassignment & Reopening Analysis · CarePulse{% endblock %}
 {% block content %}
+<section class="analysis-strip"><div><span class="eyebrow">READ THE COMPARISON</span><strong>Ownership changes and reopenings are visible process signals.</strong><small>Use the panels below to compare their recorded distribution and observed duration patterns.</small></div><a class="button button-primary" href="/tickets">Explore incidents →</a></section>
 <section class="page-heading compact-heading"><div><p class="eyebrow">REASSIGNMENTS AND REOPENINGS</p><h1>Reassignment &amp; Reopening Analysis</h1><p class="lead">Compare recorded reassignments, reopenings, and observed resolution time.</p></div><span class="plain-badge">{{filtered_count|format_number}} incidents in view</span></section>
 <section class="filter-section"><h2>Filter the analysis</h2><p>Use the filters to compare selected incident groups.</p>{% set include_search = false %}{% include "_filters.html" %}</section>
 {% if filtered_count %}

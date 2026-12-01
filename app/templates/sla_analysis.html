@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Resolution Analysis · CarePulse{% endblock %}
 {% block content %}
+<section class="analysis-strip duration-strip"><div><span class="eyebrow">HOW TO READ THIS PAGE</span><strong>Start with the distribution, then compare groups.</strong><small>Durations are observed timestamp differences from the selected incident records, not service-level thresholds.</small></div><span class="plain-badge">Observed hours</span></section>
 <section class="page-heading compact-heading"><div><p class="eyebrow">OBSERVED RESOLUTION TIME</p><h1>Resolution Analysis</h1><p class="lead">Review observed resolution time and the source-provided <code>made_sla</code> flag.</p></div><span class="plain-badge">{{filtered_count|format_number}} incidents in view</span></section>
 <section class="filter-section"><h2>Filter the analysis</h2><p>All charts use the incident records selected by these filters.</p>{% set include_search = false %}{% include "_filters.html" %}</section>
 {% if filtered_count %}
