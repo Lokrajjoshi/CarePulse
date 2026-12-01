@@ -3,7 +3,7 @@
 ## Audited version
 
 - **Application:** CarePulse — IT Support Incident Analytics
-- **Audited commit:** `784c191`
+- **Audited commit:** `a775439`
 - **Verification date:** 1 December 2026
 - **Research title:** *An Analysis of IT Support Ticket Reassignments, Reopenings, and Resolution Time* (provisional and subject to faculty confirmation)
 
