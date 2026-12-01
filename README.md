@@ -77,6 +77,15 @@ The dataset is anonymised historical data from one IT company’s ServiceNow-bas
 python -m pytest -q
 ```
 
+## Research documentation
+
+- [Provenance and authenticity](research/PROVENANCE_AND_AUTHENTICITY.md)
+- [Research question mapping](research/RESEARCH_QUESTION_MAPPING.md)
+- [Reproducibility checklist](research/REPRODUCIBILITY_CHECKLIST.md)
+- [Research evidence index](research/RESEARCH_EVIDENCE_INDEX.md)
+- [Viva preparation](research/VIVA_PREPARATION.md)
+- [Publication readiness checklist](research/PUBLICATION_READINESS_CHECKLIST.md)
+
 Tests cover raw-to-incident aggregation, source-row preservation, reassignment/reopen logic, timestamp durations, filter behavior, KPI calculations, route rendering, and the absence of synthetic recovery or satisfaction outputs.
 
 Previous CX demo documentation and analysis assets are kept under [`archive/pre-uci-cx-prototype/`](archive/pre-uci-cx-prototype/). They are historical material, not current application functionality or research evidence.
