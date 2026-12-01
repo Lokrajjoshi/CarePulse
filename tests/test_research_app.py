@@ -117,6 +117,31 @@ def test_api_only_exposes_dataset_supported_measures(client):
     assert client.get("/api/metrics/overview").status_code == 404
 
 
+def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):
+    text = client.get("/methodology").text
+    normalized = text.lower()
+    for phrase in (
+        "Customer perspective",
+        "Agent perspective",
+        "Manager perspective",
+        "Research perspective",
+        "practical support operations",
+        "What the original support role could not show",
+        "may indicate",
+        "can be examined as process signals",
+        "not directly measured",
+        "do not prove causation",
+    ):
+        assert phrase.lower() in normalized
+    assert "customer messages, sentiment, CSAT, NPS" in text
+    assert "queue and staffing levels" in text
+    assert "made_sla" in text
+    assert "Senior Technician at Dell" in text
+    assert "no Dell records, outcomes, confidential data" in text
+    assert "employee performance score" not in text.lower()
+    assert "Dell outcome" not in text
+
+
 def test_app_shows_setup_state_when_prepared_dataset_is_absent(monkeypatch):
     monkeypatch.setattr(main, "_load_or_none", lambda: None)
     with TestClient(main.app) as test_client:
