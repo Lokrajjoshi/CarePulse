@@ -88,7 +88,7 @@ python -m pytest -q
 
 Tests cover raw-to-incident aggregation, source-row preservation, reassignment/reopen logic, timestamp durations, filter behavior, KPI calculations, route rendering, and the absence of synthetic recovery or satisfaction outputs.
 
-Previous CX demo documentation and analysis assets are kept under [`archive/pre-uci-cx-prototype/`](archive/pre-uci-cx-prototype/). They are historical material, not current application functionality or research evidence.
+Documentation and analysis assets from the earlier CX demo prototype are kept only as a local, Git-ignored archive and are not part of this repository. They are historical material, not current application functionality or research evidence.
 
 ## Deployment
 

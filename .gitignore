@@ -13,6 +13,10 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+# Local copy of the raw UCI #498 CSV; the pipeline reads the verified ZIP in data/raw/.
+/incident_event_log.csv
+# Local research paper PDF; not part of the versioned project.
+research/*.pdf
 .pytest_cache/
 .codex-preview/
 archive/
