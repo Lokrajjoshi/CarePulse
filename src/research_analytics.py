@@ -63,8 +63,15 @@ def _median(values: pd.Series) -> float | None:
 
 
 def _source_flag_counts(values: pd.Series) -> dict[str, int]:
-    """Count raw boolean source values without assigning compliance meaning."""
-    normalized = values.map(lambda value: value if pd.isna(value) or value in (True, False) else pd.NA)
+    """Count only actual boolean source values without assigning compliance meaning."""
+    def raw_boolean(value: Any) -> bool | object:
+        if value is True or value is False:
+            return value
+        if type(value).__name__ == "bool":
+            return bool(value)
+        return pd.NA
+
+    normalized = values.map(raw_boolean)
     return {
         "true": int(normalized.eq(True).fillna(False).sum()),
         "false": int(normalized.eq(False).fillna(False).sum()),

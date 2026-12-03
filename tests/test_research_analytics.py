@@ -61,3 +61,12 @@ def test_unknown_is_filterable_and_event_count_tracks_the_selected_incidents(inc
     unknown = filter_incidents(incidents, {"category": "Unknown"})
     assert unknown["incident_id"].tolist() == ["INC-4"]
     assert overview_metrics(unknown, {"raw_event_count": 99})["event_count"] == 1
+
+
+def test_source_flag_counts_do_not_coerce_non_boolean_values(incidents):
+    incidents.loc[0, "made_sla_flag"] = 1
+    incidents.loc[1, "made_sla_flag"] = "true"
+
+    result = overview_metrics(incidents, {"raw_event_count": 9})
+
+    assert result["made_sla_flag_counts"] == {"true": 1, "false": 0, "unknown": 3}
