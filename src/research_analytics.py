@@ -255,17 +255,21 @@ def sla_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def _optional_int(value: Any) -> int | None:
+    return int(value) if pd.notna(value) else None
+
+
 def incident_timeline(events: pd.DataFrame, incident_id: str) -> list[dict[str, Any]]:
     selected = events.loc[events["incident_id"].astype(str) == str(incident_id)].copy()
     selected = selected.sort_values(["event_at", "sys_mod_count", "source_row"], na_position="first")
     return [
         {
-            "source_row": int(row.source_row),
+            "source_row": _optional_int(row.source_row),
             "at": row.event_at,
             "state": row.incident_state if pd.notna(row.incident_state) else "Unknown",
             "assignment_group": row.assignment_group if pd.notna(row.assignment_group) else "Unknown",
-            "reassignments": int(row.reassignment_count) if pd.notna(row.reassignment_count) else None,
-            "reopens": int(row.reopen_count) if pd.notna(row.reopen_count) else None,
+            "reassignments": _optional_int(row.reassignment_count),
+            "reopens": _optional_int(row.reopen_count),
             "made_sla_flag": row.made_sla if pd.notna(row.made_sla) else None,
         }
         for row in selected.itertuples(index=False)

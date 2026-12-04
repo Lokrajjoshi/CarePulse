@@ -7,6 +7,7 @@ from src.research_analytics import (
     overview_metrics,
     reassignment_analysis,
     sla_analysis,
+    incident_timeline,
 )
 
 
@@ -70,3 +71,31 @@ def test_source_flag_counts_do_not_coerce_non_boolean_values(incidents):
     result = overview_metrics(incidents, {"raw_event_count": 9})
 
     assert result["made_sla_flag_counts"] == {"true": 1, "false": 0, "unknown": 3}
+
+
+def test_timeline_keeps_missing_event_counts_as_unknown():
+    events = pd.DataFrame([
+        {
+            "incident_id": "INC-4",
+            "event_at": pd.Timestamp("2020-02-04"),
+            "sys_mod_count": 1,
+            "source_row": 9,
+            "incident_state": None,
+            "assignment_group": None,
+            "reassignment_count": pd.NA,
+            "reopen_count": pd.NA,
+            "made_sla": pd.NA,
+        }
+    ])
+
+    timeline = incident_timeline(events, "INC-4")
+
+    assert timeline == [{
+        "source_row": 9,
+        "at": pd.Timestamp("2020-02-04"),
+        "state": "Unknown",
+        "assignment_group": "Unknown",
+        "reassignments": None,
+        "reopens": None,
+        "made_sla_flag": None,
+    }]
