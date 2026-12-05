@@ -23,6 +23,7 @@ def incidents():
 
 def test_overview_rates_and_raw_source_flag_counts(incidents):
     metrics = overview_metrics(incidents, {"raw_event_count": 9})
+    assert metrics["duration_definition"] == "resolved_at - opened_at"
     assert metrics["incident_count"] == 4
     assert metrics["event_count"] == 7
     assert metrics["median_resolution_hours"] == 4.0
@@ -36,6 +37,7 @@ def test_overview_rates_and_raw_source_flag_counts(incidents):
 
 def test_reassignment_and_reopening_comparisons_exclude_unknown_counts(incidents):
     result = reassignment_analysis(incidents)
+    assert result["duration_definition"] == "resolved_at - opened_at"
     assert result["resolution_by_reassignment"] == {"yes": 300.0, "no": 120.0}
     assert result["resolution_by_reopen"] == {"yes": 240.0, "no": 240.0}
     assert result["unknown_reassignment_records"] == 1
@@ -44,6 +46,7 @@ def test_reassignment_and_reopening_comparisons_exclude_unknown_counts(incidents
 
 def test_resolution_analysis_reports_uninterpreted_source_flags(incidents):
     result = sla_analysis(incidents)
+    assert result["duration_definition"] == "resolved_at - opened_at"
     assert result["made_sla_flag_counts"] == {"true": 2, "false": 1, "unknown": 1}
     assert result["by_priority"][0]["made_sla_flag_true"] == 1
     assert [item["count"] for item in result["resolution_distribution"]] == [1, 2, 0, 0]

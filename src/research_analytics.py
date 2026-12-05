@@ -173,6 +173,7 @@ def overview_metrics(frame: pd.DataFrame, report: dict[str, Any]) -> dict[str, A
         })
     categories = sorted(category_rows, key=lambda item: (item["median_resolution_hours"] is None, -(item["median_resolution_hours"] or 0)))[:8]
     return {
+        "duration_definition": "resolved_at - opened_at",
         "incident_count": total,
         "event_count": (
             int(pd.to_numeric(frame["event_count"], errors="coerce").fillna(0).sum())
@@ -209,6 +210,7 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     reopened = (reopen_values > 0).where(reopen_values.notna(), pd.NA)
     prepared = frame.assign(reassigned=reassigned, _reopened_for_analysis=reopened)
     return {
+        "duration_definition": "resolved_at - opened_at",
         "distribution": distribution,
         "reassigned_rate": _rate(pd.to_numeric(frame["reassignment_count"], errors="coerce"), reassigned),
         "reopened_rate": _rate(pd.to_numeric(frame["reopen_count"], errors="coerce"), reopened),
@@ -244,6 +246,7 @@ def sla_analysis(frame: pd.DataFrame) -> dict[str, Any]:
         })
     groups.sort(key=lambda row: row["priority"])
     return {
+        "duration_definition": "resolved_at - opened_at",
         "resolution_distribution": distribution,
         "median_resolution_hours": round(float(durations.median()), 1) if durations.notna().any() else None,
         "made_sla_flag_counts": _source_flag_counts(frame["made_sla_flag"]),
