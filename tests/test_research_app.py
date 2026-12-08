@@ -94,6 +94,7 @@ def test_ticket_search_and_real_source_timeline(client):
     reassignment_page = client.get("/reassignments").text
     assert "resolved_at - opened_at" in reassignment_page
     assert "resolved_at − opened_at" in client.get("/sla").text
+    assert "1 usable, 0 unavailable" in client.get("/sla").text
     api_result = client.get("/api/v1/incidents/INC-TEST-1").json()
     assert api_result["incident"]["made_sla_flag"] is True
     assert "sla_met" not in api_result["incident"]

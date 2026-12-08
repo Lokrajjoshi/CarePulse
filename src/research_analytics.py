@@ -249,6 +249,8 @@ def sla_analysis(frame: pd.DataFrame) -> dict[str, Any]:
         "duration_definition": "resolved_at - opened_at",
         "resolution_distribution": distribution,
         "median_resolution_hours": round(float(durations.median()), 1) if durations.notna().any() else None,
+        "duration_observation_count": int(durations.notna().sum()),
+        "duration_unavailable_count": int(durations.isna().sum()),
         "made_sla_flag_counts": _source_flag_counts(frame["made_sla_flag"]),
         "sla_flag_disagreements": int(frame["sla_flag_changed_during_lifecycle"].fillna(False).sum()),
         "by_priority": groups,
