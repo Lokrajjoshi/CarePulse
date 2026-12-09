@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from src.research_analytics import ResearchDataset
+from src.research_analytics import ResearchDataset, filter_incidents
 
 
 @pytest.fixture
@@ -139,6 +139,21 @@ def test_filter_query_parameters_remain_reproducible(client):
     assert "INC-TEST-1" in response.text
     assert "/tickets/INC-TEST-1?q=INC-TEST-1" in response.text
 
+
+
+def test_opened_date_filters_are_inclusive_and_reproducible(sample_dataset):
+    later = sample_dataset.incidents.copy()
+    later.loc[:, "incident_id"] = "INC-TEST-2"
+    later.loc[:, "opened_at"] = pd.Timestamp("2020-01-02 08:00")
+    frame = pd.concat([sample_dataset.incidents, later], ignore_index=True)
+
+    first_day = filter_incidents(frame, {"start": "2020-01-01", "end": "2020-01-01"})
+    second_day = filter_incidents(frame, {"start": "2020-01-02", "end": "2020-01-02"})
+    whole_range = filter_incidents(frame, {"start": "2020-01-01", "end": "2020-01-02"})
+
+    assert first_day["incident_id"].tolist() == ["INC-TEST-1"]
+    assert second_day["incident_id"].tolist() == ["INC-TEST-2"]
+    assert set(whole_range["incident_id"]) == {"INC-TEST-1", "INC-TEST-2"}
 
 def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):
     text = client.get("/methodology").text
