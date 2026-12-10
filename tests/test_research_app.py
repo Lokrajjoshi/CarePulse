@@ -154,6 +154,8 @@ def test_opened_date_filters_are_inclusive_and_reproducible(sample_dataset):
     assert first_day["incident_id"].tolist() == ["INC-TEST-1"]
     assert second_day["incident_id"].tolist() == ["INC-TEST-2"]
     assert set(whole_range["incident_id"]) == {"INC-TEST-1", "INC-TEST-2"}
+    assert filter_incidents(frame, {"start": "not-a-date"}).empty
+    assert filter_incidents(frame, {"end": "not-a-date"}).empty
 
 def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):
     text = client.get("/methodology").text

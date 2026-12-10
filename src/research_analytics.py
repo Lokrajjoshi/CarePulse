@@ -122,9 +122,10 @@ def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFram
         value = str(params.get(query_key, "") or "").strip()
         if value:
             selected = pd.to_datetime(value, errors="coerce")
-            if pd.notna(selected):
-                opened = pd.to_datetime(filtered["opened_at"], errors="coerce")
-                filtered = filtered.loc[opened >= selected if operator == "ge" else opened < selected + pd.Timedelta(days=1)]
+            if pd.isna(selected):
+                return filtered.iloc[0:0].copy()
+            opened = pd.to_datetime(filtered["opened_at"], errors="coerce")
+            filtered = filtered.loc[opened >= selected if operator == "ge" else opened < selected + pd.Timedelta(days=1)]
     return filtered.copy()
 
 
