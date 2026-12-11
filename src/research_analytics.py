@@ -109,6 +109,14 @@ def _group_resolution(frame: pd.DataFrame, column: str, minimum: int = 50) -> li
     return sorted(rows, key=lambda row: (row["median_resolution_hours"] is None, -(row["median_resolution_hours"] or 0)))[:10]
 
 
+def invalid_opened_date_filter(params: dict[str, Any]) -> bool:
+    """Return true when a supplied opened-date value cannot be parsed."""
+    for query_key in ("start", "end"):
+        value = str(params.get(query_key, "") or "").strip()
+        if value and pd.isna(pd.to_datetime(value, errors="coerce")):
+            return True
+    return False
+
 def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
     filtered = frame
     for query_key, column in (("status", "final_status"), ("category", "category"), ("priority", "priority"), ("assignment_group", "assignment_group")):

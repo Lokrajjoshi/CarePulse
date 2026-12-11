@@ -15,6 +15,7 @@ from src.data_preparation import OUTPUT_DIR
 from src.research_analytics import (
     DatasetUnavailable,
     filter_incidents,
+    invalid_opened_date_filter,
     filter_options,
     incident_timeline,
     json_records,
@@ -54,6 +55,7 @@ def _context(request: Request, dataset: Any, frame: Any | None = None) -> dict[s
         "request": request,
         "report": dataset.report,
         "filters": params,
+        "filter_error": invalid_opened_date_filter(params),
         "filter_options": options,
         "filtered_count": int(len(current)),
         "available_count": int(len(dataset.incidents)),
