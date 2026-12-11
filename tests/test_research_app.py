@@ -141,7 +141,7 @@ def test_filter_query_parameters_remain_reproducible(client):
 
 
 
-def test_opened_date_filters_are_inclusive_and_reproducible(sample_dataset):
+def test_opened_date_filters_are_inclusive_and_reproducible(client, sample_dataset):
     later = sample_dataset.incidents.copy()
     later.loc[:, "incident_id"] = "INC-TEST-2"
     later.loc[:, "opened_at"] = pd.Timestamp("2020-01-02 08:00")
