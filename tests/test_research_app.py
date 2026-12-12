@@ -157,7 +157,7 @@ def test_opened_date_filters_are_inclusive_and_reproducible(client, sample_datas
     assert filter_incidents(frame, {"start": "not-a-date"}).empty
     assert filter_incidents(frame, {"end": "not-a-date"}).empty
     invalid_filter_page = client.get("/", params={"start": "not-a-date"}).text
-    assert "Enter a valid opened date before comparing incidents." in invalid_filter_page
+    assert "Enter a valid opened date to view results." in invalid_filter_page
     assert "No incidents match these filters" in invalid_filter_page
 
 def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):

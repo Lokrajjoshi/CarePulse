@@ -8,4 +8,4 @@
   <label>Opened to<input type="date" name="end" value="{{filters.get('end','')}}"></label>
   <div class="filter-actions"><button class="button button-primary" type="submit">Apply filters</button><a class="button button-quiet" href="{{request.url.path}}">Reset filters</a></div>
 </form>
-{% if filter_error %}<p class="filter-help" data-filter-status role="alert">Enter a valid opened date before comparing incidents. The current date filter was not applied.</p>{% else %}<p class="filter-help" data-filter-status role="status">Choose one or more filters, then select <strong>Apply filters</strong> to update the analysis.</p>{% endif %}
+{% if filter_error %}<p class="filter-help" data-filter-status role="alert">Enter a valid opened date to view results. An invalid opened date returns no matching incidents.</p>{% else %}<p class="filter-help" data-filter-status role="status">Choose one or more filters, then select <strong>Apply filters</strong> to update the analysis.</p>{% endif %}
