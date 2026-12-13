@@ -111,11 +111,14 @@ def _group_resolution(frame: pd.DataFrame, column: str, minimum: int = 50) -> li
 
 def invalid_opened_date_filter(params: dict[str, Any]) -> bool:
     """Return true when a supplied opened-date value cannot be parsed."""
+    parsed = {}
     for query_key in ("start", "end"):
         value = str(params.get(query_key, "") or "").strip()
-        if value and pd.isna(pd.to_datetime(value, errors="coerce")):
-            return True
-    return False
+        if value:
+            parsed[query_key] = pd.to_datetime(value, errors="coerce")
+            if pd.isna(parsed[query_key]):
+                return True
+    return "start" in parsed and "end" in parsed and parsed["start"] > parsed["end"]
 
 def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
     filtered = frame
