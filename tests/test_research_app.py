@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from src.research_analytics import ResearchDataset, filter_incidents
+from src.research_analytics import ResearchDataset, filter_incidents, invalid_opened_date_filter
 
 
 @pytest.fixture
@@ -156,8 +156,10 @@ def test_opened_date_filters_are_inclusive_and_reproducible(client, sample_datas
     assert set(whole_range["incident_id"]) == {"INC-TEST-1", "INC-TEST-2"}
     assert filter_incidents(frame, {"start": "not-a-date"}).empty
     assert filter_incidents(frame, {"end": "not-a-date"}).empty
+    assert filter_incidents(frame, {"start": "2020-01-03", "end": "2020-01-01"}).empty
+    assert invalid_opened_date_filter({"start": "2020-01-03", "end": "2020-01-01"})
     invalid_filter_page = client.get("/", params={"start": "not-a-date"}).text
-    assert "Enter a valid opened date to view results." in invalid_filter_page
+    assert "on or before" in invalid_filter_page
     assert "No incidents match these filters" in invalid_filter_page
 
 def test_methodology_explains_stakeholder_perspectives_without_unsupported_claims(client):
