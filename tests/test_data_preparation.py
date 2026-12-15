@@ -102,3 +102,23 @@ def test_rows_without_incident_id_are_reported_and_excluded(raw_events):
 def test_missing_required_source_field_fails_clearly(raw_events):
     with pytest.raises(ValueError, match="missing required columns"):
         prepare_frames(raw_events.drop(columns=["number"]))
+
+def test_tied_updates_use_modification_count_then_csv_row_for_final_event():
+    raw = pd.DataFrame([
+        event("INC-TIE-MOD", "Active", "01/01/2020 08:00", 0),
+        event("INC-TIE-MOD", "Resolved", "01/01/2020 10:00", 1, made_sla="true", assignment_group="Group B"),
+        event("INC-TIE-MOD", "Closed", "01/01/2020 10:00", 2, made_sla="false", assignment_group="Group C"),
+        event("INC-TIE-ROW", "Active", "01/01/2020 08:00", 0),
+        event("INC-TIE-ROW", "Resolved", "01/01/2020 10:00", 1, made_sla="true", assignment_group="Group B"),
+        event("INC-TIE-ROW", "Closed", "01/01/2020 10:00", 1, made_sla="false", assignment_group="Group C"),
+    ])
+    incidents, _, _ = prepare_frames(raw)
+    cases = incidents.set_index("incident_id")
+
+    for incident in ("INC-TIE-MOD", "INC-TIE-ROW"):
+        assert cases.loc[incident, "final_status"] == "Closed"
+        assert bool(cases.loc[incident, "made_sla_flag"]) is False
+        assert cases.loc[incident, "assignment_group"] == "Group C"
+
+    assert cases.loc["INC-TIE-MOD", "source_row_latest"] == 4
+    assert cases.loc["INC-TIE-ROW", "source_row_latest"] == 7
