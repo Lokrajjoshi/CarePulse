@@ -113,8 +113,12 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
         invalid_dates[column] = int((original.notna() & parsed.isna()).sum())
         rows[column] = parsed
 
+    invalid_numeric_values: dict[str, int] = {}
     for column in COUNT_COLUMNS:
-        rows[column] = pd.to_numeric(rows[column], errors="coerce")
+        original = rows[column]
+        parsed = pd.to_numeric(original, errors="coerce")
+        invalid_numeric_values[column] = int((original.notna() & parsed.isna()).sum())
+        rows[column] = parsed
     for column in BOOLEAN_COLUMNS:
         rows[column] = rows[column].map(_boolean).astype("object")
 
@@ -191,6 +195,7 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
         "unknown_status_incidents": int((incidents["final_status"] == "Unknown").sum()),
         "missing_values_by_source_column": missing_summary,
         "invalid_date_values_by_column": invalid_dates,
+        "invalid_numeric_values_by_column": invalid_numeric_values,
         "invalid_negative_duration_incidents": int(incidents["invalid_duration"].sum()),
         "incidents_with_changing_sla_flag": int(sla_flag_disagreements),
         "resolution_timestamp_missing_incidents": int(incidents["resolved_at"].isna().sum()),
@@ -198,7 +203,7 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
         "transformations": [
             "The raw archive is never edited; '?' source markers become missing values in derived data and are reported as unknown.",
             "Rows without an incident number are excluded from derived tables because they cannot be assigned to an incident; raw archive rows remain intact.",
-            "Source rows are sorted by sys_updated_at, sys_mod_count, then original CSV row number; the latest row supplies final-state attributes.",
+            "Source rows are sorted by sys_updated_at, sys_mod_count, then original CSV row number; the latest row supplies final-state attributes. Invalid numeric values are reported and treated as unknown in derived data.",
             "reassignment_count and reopen_count are aggregated as the maximum recorded cumulative value for each incident.",
             "made_sla is retained as the last known source-provided flag; its meaning is not interpreted because published descriptions conflict. Incidents whose flag changes are counted in the validation report.",
             "Resolution and closure durations are timestamp differences from opened_at; negative durations are set unknown and reported.",

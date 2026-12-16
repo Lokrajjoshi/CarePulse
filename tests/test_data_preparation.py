@@ -122,3 +122,12 @@ def test_tied_updates_use_modification_count_then_csv_row_for_final_event():
 
     assert cases.loc["INC-TIE-MOD", "source_row_latest"] == 4
     assert cases.loc["INC-TIE-ROW", "source_row_latest"] == 7
+
+def test_invalid_numeric_ordering_values_are_reported(raw_events):
+    raw_events.loc[1, "sys_mod_count"] = "not-a-number"
+    _, _, report = prepare_frames(raw_events)
+    assert report["invalid_numeric_values_by_column"] == {
+        "reassignment_count": 0,
+        "reopen_count": 0,
+        "sys_mod_count": 1,
+    }
