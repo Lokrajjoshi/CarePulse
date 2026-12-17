@@ -196,3 +196,8 @@ def test_app_shows_setup_state_when_prepared_dataset_is_absent(monkeypatch):
     assert "No analytics data has been prepared" in response.text
     assert "does not create substitute or sample incidents" in response.text
     assert health["dataset_ready"] is False
+
+def test_methodology_shows_numeric_source_validation(client):
+    page = client.get("/methodology").text
+    assert "View invalid numeric source values" in page
+    assert "No invalid numeric values were found in retained source rows." in page
