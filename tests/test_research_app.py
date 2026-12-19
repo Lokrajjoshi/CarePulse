@@ -201,3 +201,25 @@ def test_methodology_shows_numeric_source_validation(client):
     page = client.get("/methodology").text
     assert "View invalid numeric source values" in page
     assert "No invalid numeric values were found in retained source rows." in page
+
+
+
+@pytest.mark.parametrize("params", [
+    {"start": "not-a-date"},
+    {"end": "2020-02-30"},
+    {"start": "01/02/2020"},
+    {"start": "2020-01-01T00:00:00Z"},
+    {"start": "2020-01-02", "end": "2020-01-01"},
+])
+def test_api_rejects_invalid_calendar_filters(client, params):
+    for endpoint in ("/api/v1/overview", "/api/v1/incidents",
+                     "/api/v1/analysis/reassignments", "/api/v1/analysis/sla"):
+        response = client.get(endpoint, params=params)
+        assert response.status_code == 422
+        assert "YYYY-MM-DD" in response.json()["detail"]
+
+
+def test_api_calendar_range_includes_entire_end_day(client):
+    response = client.get("/api/v1/incidents", params={"start": "2020-01-01", "end": "2020-01-01"})
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
