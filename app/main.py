@@ -188,12 +188,18 @@ def methodology_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "methodology.html", context)
 
 
+def _api_filter(frame: Any, params: dict[str, Any]) -> Any:
+    if invalid_opened_date_filter(params):
+        raise HTTPException(status_code=422, detail="Use YYYY-MM-DD dates with start on or before end.")
+    return filter_incidents(frame, params)
+
+
 @app.get("/api/v1/overview")
 def api_overview(request: Request) -> dict[str, Any]:
     dataset = _load_or_none()
     if dataset is None:
         raise HTTPException(status_code=503, detail="UCI #498 data is not prepared. Follow the local setup steps in the README.")
-    frame = filter_incidents(dataset.incidents, dict(request.query_params))
+    frame = _api_filter(dataset.incidents, dict(request.query_params))
     return {"dataset": dataset.report["source_dataset"], "metrics": overview_metrics(frame, dataset.report), "validation": dataset.report}
 
 
@@ -206,7 +212,7 @@ def api_incidents(
     if dataset is None:
         raise HTTPException(status_code=503, detail="UCI #498 data is not prepared. Follow the local setup steps in the README.")
     params = {"q": q, "status": status, "category": category, "priority": priority, "assignment_group": assignment_group, "start": start, "end": end}
-    frame = filter_incidents(dataset.incidents, params).sort_values(["opened_at", "incident_id"], ascending=[False, True], na_position="last")
+    frame = _api_filter(dataset.incidents, params).sort_values(["opened_at", "incident_id"], ascending=[False, True], na_position="last")
     page_count = max(1, (len(frame) + page_size - 1) // page_size)
     page = min(page, page_count)
     selected = frame.iloc[(page - 1) * page_size:page * page_size]
@@ -230,7 +236,7 @@ def api_reassignments(request: Request) -> dict[str, Any]:
     dataset = _load_or_none()
     if dataset is None:
         raise HTTPException(status_code=503, detail="UCI #498 data is not prepared.")
-    return reassignment_analysis(filter_incidents(dataset.incidents, dict(request.query_params)))
+    return reassignment_analysis(_api_filter(dataset.incidents, dict(request.query_params)))
 
 
 @app.get("/api/v1/analysis/sla")
@@ -238,7 +244,7 @@ def api_sla(request: Request) -> dict[str, Any]:
     dataset = _load_or_none()
     if dataset is None:
         raise HTTPException(status_code=503, detail="UCI #498 data is not prepared.")
-    return sla_analysis(filter_incidents(dataset.incidents, dict(request.query_params)))
+    return sla_analysis(_api_filter(dataset.incidents, dict(request.query_params)))
 
 
 @app.get("/legacy/{path:path}", include_in_schema=False)
