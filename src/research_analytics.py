@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -109,16 +110,29 @@ def _group_resolution(frame: pd.DataFrame, column: str, minimum: int = 50) -> li
     return sorted(rows, key=lambda row: (row["median_resolution_hours"] is None, -(row["median_resolution_hours"] or 0)))[:10]
 
 
-def invalid_opened_date_filter(params: dict[str, Any]) -> bool:
-    """Return true when a supplied opened-date value cannot be parsed."""
-    parsed = {}
-    for query_key in ("start", "end"):
-        value = str(params.get(query_key, "") or "").strip()
+def _opened_date_bounds(params: dict[str, Any]) -> dict[str, date]:
+    """Parse calendar dates in the same YYYY-MM-DD format as the browser inputs."""
+    bounds = {}
+    for key in ("start", "end"):
+        value = str(params.get(key, "") or "").strip()
         if value:
-            parsed[query_key] = pd.to_datetime(value, errors="coerce")
-            if pd.isna(parsed[query_key]):
-                return True
-    return "start" in parsed and "end" in parsed and parsed["start"] > parsed["end"]
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError("Dates must use YYYY-MM-DD.")
+            bounds[key] = parsed
+    if "start" in bounds and "end" in bounds and bounds["start"] > bounds["end"]:
+        raise ValueError("Start must be on or before end.")
+    return bounds
+
+
+def invalid_opened_date_filter(params: dict[str, Any]) -> bool:
+    """Return whether a supplied calendar date or range is invalid."""
+    try:
+        _opened_date_bounds(params)
+    except ValueError:
+        return True
+    return False
+
 
 def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
     filtered = frame
@@ -129,14 +143,17 @@ def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFram
     search = str(params.get("q", "") or "").strip().casefold()
     if search:
         filtered = filtered.loc[filtered["incident_id"].astype(str).str.casefold().str.contains(search, regex=False)]
-    for query_key, operator in (("start", "ge"), ("end", "le")):
-        value = str(params.get(query_key, "") or "").strip()
-        if value:
-            selected = pd.to_datetime(value, errors="coerce")
-            if pd.isna(selected):
-                return filtered.iloc[0:0].copy()
-            opened = pd.to_datetime(filtered["opened_at"], errors="coerce")
-            filtered = filtered.loc[opened >= selected if operator == "ge" else opened < selected + pd.Timedelta(days=1)]
+    try:
+        bounds = _opened_date_bounds(params)
+    except ValueError:
+        return filtered.iloc[0:0].copy()
+    if bounds:
+        opened = pd.to_datetime(filtered["opened_at"], errors="coerce").dt.date
+        if "start" in bounds:
+            filtered = filtered.loc[opened >= bounds["start"]]
+            opened = opened.loc[filtered.index]
+        if "end" in bounds:
+            filtered = filtered.loc[opened <= bounds["end"]]
     return filtered.copy()
 
 
