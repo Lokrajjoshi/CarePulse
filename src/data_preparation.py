@@ -117,6 +117,9 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
     for column in COUNT_COLUMNS:
         original = rows[column]
         parsed = pd.to_numeric(original, errors="coerce")
+        # Counts must fit the nonnegative signed integers used by incident records.
+        valid = parsed.ge(0) & parsed.lt(2**63) & parsed.mod(1).eq(0)
+        parsed = parsed.where(valid.fillna(False))
         invalid_numeric_values[column] = int((original.notna() & parsed.isna()).sum())
         rows[column] = parsed
     for column in BOOLEAN_COLUMNS:
@@ -203,7 +206,7 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
         "transformations": [
             "The raw archive is never edited; '?' source markers become missing values in derived data and are reported as unknown.",
             "Rows without an incident number are excluded from derived tables because they cannot be assigned to an incident; raw archive rows remain intact.",
-            "Source rows are sorted by sys_updated_at, sys_mod_count, then original CSV row number; the latest row supplies final-state attributes. Invalid numeric values are reported and treated as unknown in derived data.",
+            "Source rows are sorted by sys_updated_at, sys_mod_count, then original CSV row number; the latest row supplies final-state attributes. Invalid numeric values, including negative, fractional and out-of-range counts, are reported and treated as unknown in derived data.",
             "reassignment_count and reopen_count are aggregated as the maximum recorded cumulative value for each incident.",
             "made_sla is retained as the last known source-provided flag; its meaning is not interpreted because published descriptions conflict. Incidents whose flag changes are counted in the validation report.",
             "Resolution and closure durations are timestamp differences from opened_at; negative durations are set unknown and reported.",
