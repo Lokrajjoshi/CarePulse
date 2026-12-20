@@ -131,3 +131,13 @@ def test_invalid_numeric_ordering_values_are_reported(raw_events):
         "reopen_count": 0,
         "sys_mod_count": 1,
     }
+
+
+
+@pytest.mark.parametrize("value", ["-1", "1.5", "inf", "9223372036854775808"])
+def test_invalid_count_values_are_reported_and_excluded(raw_events, value):
+    raw_events.loc[1, "reassignment_count"] = value
+    incidents, events, report = prepare_frames(raw_events)
+    assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 1
+    assert pd.isna(events.loc[events["source_row"] == 3, "reassignment_count"].iloc[0])
+    assert incidents["reassignment_count"].dropna().ge(0).all()
