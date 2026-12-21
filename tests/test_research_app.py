@@ -223,3 +223,24 @@ def test_api_calendar_range_includes_entire_end_day(client):
     response = client.get("/api/v1/incidents", params={"start": "2020-01-01", "end": "2020-01-01"})
     assert response.status_code == 200
     assert response.json()["total"] == 1
+
+
+def test_resolution_buckets_include_exact_lower_boundaries(sample_dataset):
+    from src.research_analytics import sla_analysis
+
+    frame = pd.concat([sample_dataset.incidents] * 5, ignore_index=True)
+    frame["resolution_minutes"] = [0, 240, 1440, 4320, None]
+    result = sla_analysis(frame)
+    assert [row["count"] for row in result["resolution_distribution"]] == [1, 1, 1, 1]
+    assert result["resolution_distribution"][-1]["label"] == "72 hours or more"
+    assert result["duration_unavailable_count"] == 1
+
+
+def test_zero_duration_group_medians_are_displayed(client, sample_dataset, monkeypatch):
+    frame = pd.concat([sample_dataset.incidents] * 50, ignore_index=True)
+    frame["resolution_minutes"] = 0
+    dataset = ResearchDataset(incidents=frame, events=sample_dataset.events, report=sample_dataset.report)
+    monkeypatch.setattr(main, "_load_or_none", lambda: dataset)
+    page = client.get("/sla").text
+    assert "<td>Category 1</td><td>50</td><td>50</td><td>0.0</td>" in page
+    assert "<td>Group 2</td><td>50</td><td>50</td><td>0.0</td>" in page
