@@ -255,7 +255,7 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
 
 def sla_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     durations = pd.to_numeric(frame["resolution_minutes"], errors="coerce") / 60
-    buckets = [("Under 4 hours", 0, 4), ("4–24 hours", 4, 24), ("1–3 days", 24, 72), ("Over 3 days", 72, float("inf"))]
+    buckets = [("Under 4 hours", 0, 4), ("4 to under 24 hours", 4, 24), ("24 to under 72 hours", 24, 72), ("72 hours or more", 72, float("inf"))]
     distribution = []
     for label, low, high in buckets:
         mask = (durations >= low) & (durations < high)
