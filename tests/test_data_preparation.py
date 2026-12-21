@@ -153,3 +153,15 @@ def test_incident_with_only_invalid_reassignment_counts_stays_unknown(raw_events
     assert pd.isna(case["reassignment_count"])
     assert events.loc[events["incident_id"] == "INC-A", "reassignment_count"].isna().all()
     assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 3
+
+
+def test_incident_with_missing_reassignment_counts_stays_unknown(raw_events):
+    source = raw_events.copy()
+    source.loc[source["number"] == "INC-A", "reassignment_count"] = pd.NA
+
+    incidents, events, report = prepare_frames(source)
+
+    case = incidents.set_index("incident_id").loc["INC-A"]
+    assert pd.isna(case["reassignment_count"])
+    assert events.loc[events["incident_id"] == "INC-A", "reassignment_count"].isna().all()
+    assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 0
