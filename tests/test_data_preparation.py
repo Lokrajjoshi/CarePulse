@@ -141,3 +141,15 @@ def test_invalid_count_values_are_reported_and_excluded(raw_events, value):
     assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 1
     assert pd.isna(events.loc[events["source_row"] == 3, "reassignment_count"].iloc[0])
     assert incidents["reassignment_count"].dropna().ge(0).all()
+
+
+def test_incident_with_only_invalid_reassignment_counts_stays_unknown(raw_events):
+    source = raw_events.copy()
+    source.loc[source["number"] == "INC-A", "reassignment_count"] = "1.5"
+
+    incidents, events, report = prepare_frames(source)
+
+    case = incidents.set_index("incident_id").loc["INC-A"]
+    assert pd.isna(case["reassignment_count"])
+    assert events.loc[events["incident_id"] == "INC-A", "reassignment_count"].isna().all()
+    assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 3
