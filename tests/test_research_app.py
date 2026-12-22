@@ -244,3 +244,10 @@ def test_zero_duration_group_medians_are_displayed(client, sample_dataset, monke
     page = client.get("/sla").text
     assert "<td>Category 1</td><td>50</td><td>50</td><td>0.0</td>" in page
     assert "<td>Group 2</td><td>50</td><td>50</td><td>0.0</td>" in page
+
+
+def test_incident_api_preserves_unknown_event_timestamp(client, sample_dataset):
+    sample_dataset.events.loc[0, "event_at"] = pd.NaT
+    response = client.get("/api/v1/incidents/INC-TEST-1")
+    assert response.status_code == 200
+    assert response.json()["timeline"][0]["at"] is None
