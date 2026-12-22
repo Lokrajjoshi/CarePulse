@@ -299,7 +299,7 @@ def incident_timeline(events: pd.DataFrame, incident_id: str) -> list[dict[str, 
     return [
         {
             "source_row": _optional_int(row.source_row),
-            "at": row.event_at,
+            "at": row.event_at if pd.notna(row.event_at) else None,
             "state": row.incident_state if pd.notna(row.incident_state) else "Unknown",
             "assignment_group": row.assignment_group if pd.notna(row.assignment_group) else "Unknown",
             "reassignments": _optional_int(row.reassignment_count),
