@@ -93,3 +93,9 @@ Documentation and analysis assets from the earlier CX demo prototype are kept on
 ## Deployment
 
 The Render build downloads the cited public archive and prepares the derived files before startup. The service is an academic analytics prototype, not an operational incident-management system. It does not connect to ServiceNow or other CRMs, ingest live incidents, or make automated support decisions.
+
+## Export a filtered incident cohort
+
+In Ticket Explorer, choose filters and select **Download matching incidents (CSV)**. The export includes all matching prepared incident rows across pages. The same filters are available at `/api/v1/exports/incidents.csv`, including `start` and `end` in YYYY-MM-DD format.
+
+Missing values are blank. Spreadsheet formula-like text is prefixed with an apostrophe for safer opening in spreadsheet software, so use the prepared files for byte-level source comparisons. The export contains retrospective incident summaries, not raw event rows or intake-time predictions.
