@@ -313,3 +313,19 @@ def incident_timeline(events: pd.DataFrame, incident_id: str) -> list[dict[str, 
 def json_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
     safe = frame.astype(object).where(pd.notna(frame), None)
     return safe.to_dict(orient="records")
+
+
+def incident_export_csv(frame: pd.DataFrame) -> str:
+    """Export prepared incident rows, escaping spreadsheet formula-like text."""
+    def safe_cell(value: Any) -> Any:
+        if isinstance(value, str) and (
+            value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))
+        ):
+            return "'" + value
+        return value
+
+    exported = frame.copy()
+    for column in exported.columns:
+        if pd.api.types.is_object_dtype(exported[column]) or pd.api.types.is_string_dtype(exported[column]):
+            exported[column] = exported[column].map(safe_cell)
+    return exported.to_csv(index=False)
