@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -18,6 +18,7 @@ from src.research_analytics import (
     invalid_opened_date_filter,
     filter_options,
     incident_timeline,
+    incident_export_csv,
     json_records,
     load_dataset,
     overview_metrics,
@@ -123,6 +124,10 @@ def ticket_explorer(request: Request, page: int = Query(default=1, ge=1)) -> HTM
         "previous_url": "/tickets?" + urlencode({**{key: value for key, value in params.items() if key != "page"}, "page": page - 1}),
         "next_url": "/tickets?" + urlencode({**{key: value for key, value in params.items() if key != "page"}, "page": page + 1}),
         "query_string": urlencode({key: value for key, value in params.items() if key != "page"}),
+        "export_url": "/api/v1/exports/incidents.csv?" + urlencode({
+            key: value for key, value in params.items()
+            if key in {"q", "status", "category", "priority", "assignment_group", "start", "end"}
+        }),
         "selected": selected,
         "timeline": timeline,
     })
@@ -194,6 +199,24 @@ def _api_filter(frame: Any, params: dict[str, Any]) -> Any:
     return filter_incidents(frame, params)
 
 
+@app.get("/api/v1/exports/incidents.csv")
+def export_incidents(request: Request) -> Response:
+    """Download all matching prepared incidents, independent of pagination."""
+    dataset = _load_or_none()
+    if dataset is None:
+        raise HTTPException(status_code=503, detail="UCI #498 data is not prepared.")
+    frame = _api_filter(dataset.incidents, dict(request.query_params))
+    frame = frame.sort_values(["opened_at", "incident_id"], ascending=[False, True], na_position="last")
+    return Response(
+        content=incident_export_csv(frame),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="carepulse-incidents.csv"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.get("/api/v1/overview")
 def api_overview(request: Request) -> dict[str, Any]:
     dataset = _load_or_none()
@@ -259,3 +282,4 @@ def legacy_routes(path: str) -> RedirectResponse:
     if path in {"promise-wait", "dsat-drivers"}:
         return RedirectResponse("/sla", status_code=302)
     return RedirectResponse("/methodology", status_code=302)
+
