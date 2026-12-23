@@ -251,3 +251,32 @@ def test_incident_api_preserves_unknown_event_timestamp(client, sample_dataset):
     response = client.get("/api/v1/incidents/INC-TEST-1")
     assert response.status_code == 200
     assert response.json()["timeline"][0]["at"] is None
+
+
+
+def test_filtered_csv_export_uses_all_matching_rows(client, sample_dataset):
+    import csv
+    import io
+
+    response = client.get("/api/v1/exports/incidents.csv", params={"q": "INC-TEST-1", "page": 99})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert 'filename="carepulse-incidents.csv"' in response.headers["content-disposition"]
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+    assert [row["incident_id"] for row in rows] == ["INC-TEST-1"]
+    assert client.get("/api/v1/exports/incidents.csv", params={"q": "missing"}).text.count("\n") == 1
+    assert client.get("/api/v1/exports/incidents.csv", params={"start": "bad"}).status_code == 422
+    assert "/api/v1/exports/incidents.csv?q=INC-TEST-1" in client.get("/tickets", params={"q": "INC-TEST-1"}).text
+
+
+def test_csv_export_escapes_formula_like_text():
+    import csv
+    import io
+    from src.research_analytics import incident_export_csv
+
+    frame = pd.DataFrame({"incident_id": ["A", "B"], "category": [" =1+1", "Normal"], "count": [0, 1]})
+    rows = list(csv.DictReader(io.StringIO(incident_export_csv(frame))))
+    assert rows[0]["category"] == "' =1+1"
+    assert rows[1]["category"] == "Normal"
+    assert rows[0]["count"] == "0"
+    assert frame.loc[0, "category"] == " =1+1"
