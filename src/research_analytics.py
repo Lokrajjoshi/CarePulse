@@ -148,7 +148,8 @@ def filter_incidents(frame: pd.DataFrame, params: dict[str, Any]) -> pd.DataFram
     except ValueError:
         return filtered.iloc[0:0].copy()
     if bounds:
-        opened = pd.to_datetime(filtered["opened_at"], errors="coerce").dt.date
+        # Keep date comparisons valid even when every timestamp is NaT.
+        opened = pd.to_datetime(filtered["opened_at"], errors="coerce").dt.date.astype(object)
         if "start" in bounds:
             filtered = filtered.loc[opened >= bounds["start"]]
             opened = opened.loc[filtered.index]
