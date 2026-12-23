@@ -280,3 +280,18 @@ def test_csv_export_escapes_formula_like_text():
     assert rows[1]["category"] == "Normal"
     assert rows[0]["count"] == "0"
     assert frame.loc[0, "category"] == " =1+1"
+
+
+@pytest.mark.parametrize("params", [
+    {"start": "2020-01-01"},
+    {"end": "2020-01-01"},
+    {"start": "2020-01-01", "end": "2020-01-02"},
+])
+def test_date_filters_exclude_unknown_opened_times(client, sample_dataset, params):
+    sample_dataset.incidents.loc[:, "opened_at"] = pd.NaT
+    response = client.get("/api/v1/incidents", params=params)
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+    export = client.get("/api/v1/exports/incidents.csv", params=params)
+    assert export.status_code == 200
+    assert len(export.text.splitlines()) == 1
