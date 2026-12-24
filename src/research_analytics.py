@@ -250,7 +250,9 @@ def priority_reassignment_strata(frame: pd.DataFrame) -> list[dict[str, Any]]:
             "reassignment_band": label,
             "incidents": int(len(group)),
             "duration_observations": int(len(observed)),
+            "q1_closure_minutes": float(observed.quantile(0.25, interpolation="linear")) if len(observed) else None,
             "median_closure_minutes": float(observed.median()) if len(observed) else None,
+            "q3_closure_minutes": float(observed.quantile(0.75, interpolation="linear")) if len(observed) else None,
         })
     order = {"0": 0, "1": 1, "2+": 2, "Unknown": 3}
     return sorted(rows, key=lambda row: (row["priority"], order[row["reassignment_band"]]))
