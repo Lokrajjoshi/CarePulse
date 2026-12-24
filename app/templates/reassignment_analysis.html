@@ -15,12 +15,12 @@
 <section class="panel">
   <p class="eyebrow">EXPLORATORY STRATIFICATION</p>
   <h2>Closure time by priority and reassignment</h2>
-  <p>Within each recorded priority, compare cumulative reassignment bands. Closure time uses closed_at minus opened_at. Counts include incidents with missing durations, while medians use observed durations only.</p>
+  <p>Within each recorded priority, compare cumulative reassignment bands. Closure time uses closed_at minus opened_at. Counts include incidents with missing durations. Medians and the middle 50% range use observed durations only. Quartiles use linear interpolation.</p>
   <div class="table-scroll"><table>
-    <thead><tr><th>Priority</th><th>Reassignments</th><th>Incidents</th><th>Duration observations</th><th>Median closure hours</th></tr></thead>
+    <thead><tr><th>Priority</th><th>Reassignments</th><th>Incidents</th><th>Duration observations</th><th>Median closure hours</th><th>Middle 50% range in hours</th></tr></thead>
     <tbody>{% for row in analysis.priority_strata.rows %}
-      <tr><td>{{row.priority}}</td><td>{{row.reassignment_band}}</td><td>{{row.incidents|format_number}}</td><td>{{row.duration_observations|format_number}}</td><td>{% if row.median_closure_minutes is not none %}{{(row.median_closure_minutes / 60)|round(1)}}{% else %}Not available{% endif %}</td></tr>
-    {% else %}<tr><td colspan="5">No incidents in this selection.</td></tr>{% endfor %}</tbody>
+      <tr><td>{{row.priority}}</td><td>{{row.reassignment_band}}</td><td>{{row.incidents|format_number}}</td><td>{{row.duration_observations|format_number}}</td><td>{% if row.median_closure_minutes is not none %}{{(row.median_closure_minutes / 60)|round(1)}}{% else %}Not available{% endif %}</td><td>{% if row.q1_closure_minutes is not none %}{{(row.q1_closure_minutes / 60)|round(1)}}–{{(row.q3_closure_minutes / 60)|round(1)}}{% else %}Not available{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6">No incidents in this selection.</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="method-note">Small groups and differences in case mix limit interpretation. These retrospective comparisons do not establish that reassignment caused a delay.</p>
 </section>
