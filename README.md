@@ -99,3 +99,7 @@ The Render build downloads the cited public archive and prepares the derived fil
 In Ticket Explorer, choose filters and select **Download matching incidents (CSV)**. The export includes all matching prepared incident rows across pages. The same filters are available at `/api/v1/exports/incidents.csv`, including `start` and `end` in YYYY-MM-DD format.
 
 Missing values are blank. Spreadsheet formula-like text is prefixed with an apostrophe for safer opening in spreadsheet software, so use the prepared files for byte-level source comparisons. The export contains retrospective incident summaries, not raw event rows or intake-time predictions.
+
+## Priority-stratified comparison
+
+The Reassignment & Reopening page includes an exploratory table of closure time by recorded priority and cumulative reassignment band. The API exposes it as `priority_strata` in `/api/v1/analysis/reassignments`. Counts include all incidents in each group and medians use observed closure durations. Priority is the latest recorded value, and the comparisons do not establish causation.
