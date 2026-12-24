@@ -103,3 +103,5 @@ Missing values are blank. Spreadsheet formula-like text is prefixed with an apos
 ## Priority-stratified comparison
 
 The Reassignment & Reopening page includes an exploratory table of closure time by recorded priority and cumulative reassignment band. The API exposes it as `priority_strata` in `/api/v1/analysis/reassignments`. Counts include all incidents in each group and medians use observed closure durations. Priority is the latest recorded value, and the comparisons do not establish causation.
+
+The priority-stratified table also shows Q1 and Q3 closure durations, using linear interpolation. Its interval shows the middle half of observed durations. See the CarePulse Research repository's `priority-strata-spread.md` for independent validation and limits.
