@@ -311,6 +311,8 @@ def test_priority_strata_preserve_missing_counts_and_durations(sample_dataset):
     assert lookup[("High", "0")]["incidents"] == 2
     assert lookup[("High", "0")]["duration_observations"] == 1
     assert lookup[("High", "0")]["median_closure_minutes"] == 60
+    assert lookup[("High", "0")]["q1_closure_minutes"] == 60
+    assert lookup[("High", "0")]["q3_closure_minutes"] == 60
     assert lookup[("High", "Unknown")]["median_closure_minutes"] == 120
     assert lookup[("Unknown", "2+")]["median_closure_minutes"] == 0
 
