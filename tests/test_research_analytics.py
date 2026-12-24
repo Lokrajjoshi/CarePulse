@@ -18,7 +18,7 @@ def incidents():
         {"incident_id": "INC-2", "opened_at": "2020-01-10", "final_status": "Closed", "category": "Cat A", "priority": "2 - High", "assignment_group": "G2", "event_count": 3, "resolution_minutes": 240, "reassignment_count": 1, "reopen_count": 1, "made_sla_flag": False, "sla_flag_changed_during_lifecycle": True},
         {"incident_id": "INC-3", "opened_at": "2020-02-01", "final_status": "Resolved", "category": "Cat B", "priority": "3 - Moderate", "assignment_group": "G1", "event_count": 1, "resolution_minutes": 360, "reassignment_count": 2, "reopen_count": 0, "made_sla_flag": True, "sla_flag_changed_during_lifecycle": False},
         {"incident_id": "INC-4", "opened_at": "2020-02-04", "final_status": "Unknown", "category": None, "priority": None, "assignment_group": None, "event_count": 1, "resolution_minutes": None, "reassignment_count": None, "reopen_count": None, "made_sla_flag": None, "sla_flag_changed_during_lifecycle": False},
-    ]).assign(opened_at=lambda frame: pd.to_datetime(frame["opened_at"]))
+    ]).assign(opened_at=lambda frame: pd.to_datetime(frame["opened_at"]), closure_minutes=[180, 300, 420, None])
 
 
 def test_overview_rates_and_raw_source_flag_counts(incidents):
