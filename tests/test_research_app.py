@@ -295,3 +295,28 @@ def test_date_filters_exclude_unknown_opened_times(client, sample_dataset, param
     export = client.get("/api/v1/exports/incidents.csv", params=params)
     assert export.status_code == 200
     assert len(export.text.splitlines()) == 1
+
+
+
+def test_priority_strata_preserve_missing_counts_and_durations(sample_dataset):
+    from src.research_analytics import priority_reassignment_strata
+
+    frame = pd.concat([sample_dataset.incidents] * 4, ignore_index=True)
+    frame["priority"] = ["High", "High", "High", None]
+    frame["reassignment_count"] = [0, 0, None, 2]
+    frame["closure_minutes"] = [60, None, 120, 0]
+    rows = priority_reassignment_strata(frame)
+    lookup = {(r["priority"], r["reassignment_band"]): r for r in rows}
+    assert sum(r["incidents"] for r in rows) == 4
+    assert lookup[("High", "0")]["incidents"] == 2
+    assert lookup[("High", "0")]["duration_observations"] == 1
+    assert lookup[("High", "0")]["median_closure_minutes"] == 60
+    assert lookup[("High", "Unknown")]["median_closure_minutes"] == 120
+    assert lookup[("Unknown", "2+")]["median_closure_minutes"] == 0
+
+
+def test_priority_strata_are_available_in_api_and_page(client):
+    result = client.get("/api/v1/analysis/reassignments").json()["priority_strata"]
+    assert result["duration_definition"] == "closed_at - opened_at"
+    assert result["rows"][0]["incidents"] == 1
+    assert "Closure time by priority and reassignment" in client.get("/reassignments").text
