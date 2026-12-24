@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
@@ -225,6 +226,36 @@ def overview_metrics(frame: pd.DataFrame, report: dict[str, Any]) -> dict[str, A
     }
 
 
+def priority_reassignment_strata(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    """Describe closure duration within priority and recorded reassignment bands."""
+    counts = pd.to_numeric(frame["reassignment_count"], errors="coerce")
+    durations = pd.to_numeric(frame["closure_minutes"], errors="coerce")
+    durations = durations.where((durations >= 0) & (durations < float("inf")))
+
+    def band(value: Any) -> str:
+        if pd.isna(value) or not math.isfinite(value) or value < 0 or value % 1 != 0:
+            return "Unknown"
+        return "0" if value == 0 else "1" if value == 1 else "2+"
+
+    grouped = pd.DataFrame({
+        "priority": frame["priority"].fillna("Unknown").astype(str),
+        "band": counts.map(band),
+        "duration": durations,
+    })
+    rows = []
+    for (priority, label), group in grouped.groupby(["priority", "band"], sort=True):
+        observed = group["duration"].dropna()
+        rows.append({
+            "priority": priority,
+            "reassignment_band": label,
+            "incidents": int(len(group)),
+            "duration_observations": int(len(observed)),
+            "median_closure_minutes": float(observed.median()) if len(observed) else None,
+        })
+    order = {"0": 0, "1": 1, "2+": 2, "Unknown": 3}
+    return sorted(rows, key=lambda row: (row["priority"], order[row["reassignment_band"]]))
+
+
 def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     known_reassignments = pd.to_numeric(frame["reassignment_count"], errors="coerce").dropna()
     buckets = [
@@ -241,6 +272,10 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     prepared = frame.assign(reassigned=reassigned, _reopened_for_analysis=reopened)
     return {
         "duration_definition": "resolved_at - opened_at",
+        "priority_strata": {
+            "duration_definition": "closed_at - opened_at",
+            "rows": priority_reassignment_strata(frame),
+        },
         "distribution": distribution,
         "reassigned_rate": _rate(pd.to_numeric(frame["reassignment_count"], errors="coerce"), reassigned),
         "reopened_rate": _rate(pd.to_numeric(frame["reopen_count"], errors="coerce"), reopened),
