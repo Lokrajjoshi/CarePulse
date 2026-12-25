@@ -11,6 +11,8 @@
 - **Original source archive:** `incident_management_process_enriched_event_log.zip`
 - **Archive SHA-256:** `6294E29A311647306BFDFC85783F7DF66517C197B9CD49AA5EE36BA9C525D1D6`
 
+- **CSV SHA-256:** `FD184BBFD62329CFE093E99DA2EA7071905F2EAD91900B448EB2635870821BEF`
+
 ## Citation
 
 Amaral, C., Fantinato, M., & Peres, S. (2018). *Incident management process enriched event log* [Dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C57S4H>.
@@ -62,7 +64,7 @@ The original CSV is preserved inside the downloaded ZIP. The pipeline uses these
 
 ## Integrity and use
 
-The raw archive is a source artifact and must not be edited. `scripts/download_uci_dataset.py` downloads it; `src/data_preparation.py` reads it and writes derived files under `data/processed/`. Raw and derived data are excluded from Git; the source citation and reproducible preparation code are versioned. The dataset is historical and anonymised. It is not live telemetry, customer feedback, university data, or a representative sample of all IT organisations.
+The raw archive is a source artifact and must not be edited. `scripts/download_uci_dataset.py` downloads it; `src/data_preparation.py` verifies the pinned archive and CSV hashes before reading and writing derived files under `data/processed/`. An exact extracted CSV is also accepted; a different snapshot or modified source is rejected before output files are written. The validation report records the verified CSV hash and archive hash where available. Raw and derived data are excluded from Git; the source citation and reproducible preparation code are versioned. The dataset is historical and anonymised. It is not live telemetry, customer feedback, university data, or a representative sample of all IT organisations.
 
 ## Supporting field-semantics reference
 

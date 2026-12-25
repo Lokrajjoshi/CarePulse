@@ -165,3 +165,41 @@ def test_incident_with_missing_reassignment_counts_stays_unknown(raw_events):
     assert pd.isna(case["reassignment_count"])
     assert events.loc[events["incident_id"] == "INC-A", "reassignment_count"].isna().all()
     assert report["invalid_numeric_values_by_column"]["reassignment_count"] == 0
+
+    
+def test_source_identity_accepts_pinned_csv_and_zip(raw_events, tmp_path, monkeypatch):
+    import hashlib
+    import zipfile
+    from src import data_preparation as prep
+
+    csv_bytes = raw_events.to_csv(index=False).encode()
+    csv_path = tmp_path / "incident_event_log.csv"
+    csv_path.write_bytes(csv_bytes)
+    csv_hash = hashlib.sha256(csv_bytes).hexdigest()
+    monkeypatch.setattr(prep, "EXPECTED_CSV_SHA256", csv_hash)
+    zip_path = tmp_path / "official.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.writestr("incident_event_log.csv", csv_bytes)
+    monkeypatch.setattr(prep, "EXPECTED_ARCHIVE_SHA256", hashlib.sha256(zip_path.read_bytes()).hexdigest())
+    for path in (csv_path, zip_path):
+        report = prep.prepare_dataset(path, tmp_path / path.suffix[1:])
+        assert report["raw_csv_sha256"] == csv_hash.upper()
+        assert report["source_identity_verified"] is True
+        assert report["derived_incident_records"] == 2
+        assert bool(report["raw_archive_sha256"]) == (path == zip_path)
+
+
+def test_source_identity_rejects_alternative_snapshot_before_writing(raw_events, tmp_path):
+    import zipfile
+    from src import data_preparation as prep
+
+    csv_path = tmp_path / "incident_event_log.csv"
+    raw_events.to_csv(csv_path, index=False)
+    zip_path = tmp_path / "other.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        archive.write(csv_path, "incident_event_log.csv")
+    output = tmp_path / "processed"
+    for path in (csv_path, zip_path):
+        with pytest.raises(ValueError, match="SHA-256 mismatch"):
+            prep.prepare_dataset(path, output)
+        assert not output.exists()

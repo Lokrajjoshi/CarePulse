@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import zipfile
 from pathlib import Path
@@ -15,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW_ARCHIVE = ROOT / "data" / "raw" / "incident_management_process_enriched_event_log.zip"
 RAW_CSV = ROOT / "data" / "raw" / "incident_event_log.csv"
 OUTPUT_DIR = ROOT / "data" / "processed"
+EXPECTED_ARCHIVE_SHA256 = "6294e29a311647306bfdfc85783f7df66517c197b9cd49aa5ee36ba9c525d1d6"
+EXPECTED_CSV_SHA256 = "fd184bbfd62329cfe093e99da2ea7071905f2ead91900b448eb2635870821bef"
 
 SOURCE_COLUMNS = (
     "number", "incident_state", "active", "reassignment_count", "reopen_count",
@@ -32,21 +35,37 @@ EVENT_COLUMNS = (
 )
 
 
-def read_raw_events(path: Path = RAW_ARCHIVE) -> pd.DataFrame:
-    """Read the unchanged source CSV, either directly or from the original UCI ZIP."""
+def read_verified_source(path: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Verify the source bytes before parsing; accept the official ZIP or exact CSV."""
+    if not path.is_file():
+        raise FileNotFoundError(f"UCI source data not found: {path}. Run scripts/download_uci_dataset.py first.")
+    source_bytes = path.read_bytes()
+    archive_hash = None
     if path.suffix.lower() == ".zip":
-        with zipfile.ZipFile(path) as archive:
-            bad_member = archive.testzip()
-            if bad_member:
-                raise ValueError(f"The source archive is corrupt at {bad_member}.")
+        archive_hash = hashlib.sha256(source_bytes).hexdigest()
+        if archive_hash != EXPECTED_ARCHIVE_SHA256:
+            raise ValueError("UCI archive SHA-256 mismatch: use the pinned official UCI #498 archive.")
+        with zipfile.ZipFile(io.BytesIO(source_bytes)) as archive:
             matches = [name for name in archive.namelist() if Path(name).name == "incident_event_log.csv"]
             if len(matches) != 1:
                 raise ValueError("Expected exactly one incident_event_log.csv in the UCI archive.")
-            with archive.open(matches[0]) as stream:
-                return pd.read_csv(stream, dtype="string", na_values=["?"], keep_default_na=True, low_memory=False)
-    if not path.is_file():
-        raise FileNotFoundError(f"UCI source data not found: {path}. Run scripts/download_uci_dataset.py first.")
-    return pd.read_csv(path, dtype="string", na_values=["?"], keep_default_na=True, low_memory=False)
+            csv_bytes = archive.read(matches[0])
+    else:
+        csv_bytes = source_bytes
+    csv_hash = hashlib.sha256(csv_bytes).hexdigest()
+    if csv_hash != EXPECTED_CSV_SHA256:
+        raise ValueError("UCI CSV SHA-256 mismatch: use the exact official UCI #498 CSV.")
+    frame = pd.read_csv(io.BytesIO(csv_bytes), dtype="string", na_values=["?"], keep_default_na=True, low_memory=False)
+    return frame, {
+        "raw_archive_sha256": archive_hash.upper() if archive_hash else None,
+        "raw_csv_sha256": csv_hash.upper(),
+        "source_identity_verified": True,
+    }
+
+
+def read_raw_events(path: Path = RAW_ARCHIVE) -> pd.DataFrame:
+    """Read only the checksum-verified UCI source."""
+    return read_verified_source(path)[0]
 
 
 def _text(value: Any) -> str | None:
@@ -218,12 +237,9 @@ def prepare_frames(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict[
 
 
 def prepare_dataset(raw_path: Path = RAW_ARCHIVE, output_dir: Path = OUTPUT_DIR) -> dict[str, Any]:
-    raw = read_raw_events(raw_path)
+    raw, identity = read_verified_source(raw_path)
     incidents, events, report = prepare_frames(raw)
-    if raw_path.suffix.lower() == ".zip":
-        report["raw_archive_sha256"] = hashlib.sha256(raw_path.read_bytes()).hexdigest().upper()
-    else:
-        report["raw_archive_sha256"] = None
+    report.update(identity)
     output_dir.mkdir(parents=True, exist_ok=True)
     incidents.to_csv(output_dir / "incidents.csv", index=False, date_format="%Y-%m-%d %H:%M:%S")
     events.to_csv(output_dir / "events.csv", index=False, date_format="%Y-%m-%d %H:%M:%S")
@@ -236,7 +252,7 @@ def prepare_dataset(raw_path: Path = RAW_ARCHIVE, output_dir: Path = OUTPUT_DIR)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare UCI incident event log #498 for local CarePulse analysis.")
-    parser.add_argument("--raw", type=Path, default=RAW_CSV if RAW_CSV.exists() else RAW_ARCHIVE)
+    parser.add_argument("--raw", type=Path, default=RAW_ARCHIVE if RAW_ARCHIVE.exists() or not RAW_CSV.exists() else RAW_CSV)
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR)
     args = parser.parse_args()
     print(json.dumps(prepare_dataset(args.raw, args.output), indent=2, ensure_ascii=False, default=str))

@@ -15,7 +15,7 @@ The source contains 141,712 event-log rows and 24,918 incident identifiers acros
 
 ### Snapshot version note
 
-The Kaggle “Incident Response Log” download is a smaller snapshot than the official UCI #498 archive checked on 25 December 2026. All 119,998 Kaggle event rows matched rows in UCI, while UCI contained 21,714 additional event rows and 4,149 additional incident IDs. The cited paper’s exact source snapshot has not been verified. CarePulse uses the official UCI archive described above; do not substitute the Kaggle snapshot when reproducing its analyses. See the CarePulse Research repository’s [dataset version audit](https://github.com/Lokrajjoshi/CarePulse-Research/blob/main/research/prior-art-method-comparison.md).
+The Kaggle “Incident Response Log” download is a smaller snapshot than the official UCI #498 archive checked on 25 December 2026. All 119,998 Kaggle event rows matched rows in UCI, while UCI contained 21,714 additional event rows and 4,149 additional incident IDs. The cited paper’s exact source snapshot has not been verified. CarePulse uses the official UCI archive described above; do not substitute the Kaggle snapshot when reproducing its analyses. The preparation command now verifies the ZIP and embedded CSV hashes (or the exact extracted CSV hash) before writing any processed files. The validation report records `source_identity_verified`, `raw_csv_sha256`, and the archive hash when applicable. See the CarePulse Research repository’s [dataset version audit](https://github.com/Lokrajjoshi/CarePulse-Research/blob/main/research/prior-art-method-comparison.md).
 
 ## Local setup
 
