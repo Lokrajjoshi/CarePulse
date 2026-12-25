@@ -12,6 +12,11 @@ Citation: Amaral, C., Fantinato, M., & Peres, S. (2018). *Incident management pr
 
 The source contains 141,712 event-log rows and 24,918 incident identifiers across 36 fields. The original archive is downloaded to `data/raw/` and preserved unchanged. Raw and prepared data are ignored by Git; the source details and preparation code are versioned. See [`data/raw/DATA_SOURCE.md`](data/raw/DATA_SOURCE.md) for field meanings, licence, retrieval date, and hash.
 
+
+### Snapshot version note
+
+The Kaggle “Incident Response Log” download is a smaller snapshot than the official UCI #498 archive checked on 25 December 2026. All 119,998 Kaggle event rows matched rows in UCI, while UCI contained 21,714 additional event rows and 4,149 additional incident IDs. The cited paper’s exact source snapshot has not been verified. CarePulse uses the official UCI archive described above; do not substitute the Kaggle snapshot when reproducing its analyses. See the CarePulse Research repository’s [dataset version audit](https://github.com/Lokrajjoshi/CarePulse-Research/blob/main/research/prior-art-method-comparison.md).
+
 ## Local setup
 
 Use Python 3.12.10, as pinned in `.python-version`.
