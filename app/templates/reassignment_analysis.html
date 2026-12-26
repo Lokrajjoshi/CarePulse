@@ -24,6 +24,19 @@
   </table></div>
   <p class="method-note">Small groups and differences in case mix limit interpretation. These retrospective comparisons do not establish that reassignment caused a delay.</p>
 </section>
+<section class="panel">
+  <p class="eyebrow">MATCHED INCIDENT COMPARISON</p>
+  <h2>Resolution to closure time</h2>
+  <p>Compare opening to resolution, opening to closure, and the interval from resolution to closure on the same incidents. Only records with both valid durations in chronological order enter the three medians. Missing or invalid endpoints and reversed order are counted separately.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Grouping</th><th>Band</th><th>Incidents</th><th>Paired n</th><th>Unavailable</th><th>Reversed</th><th>Median resolution (h)</th><th>Median closure (h)</th><th>Median resolution to closure (h)</th></tr></thead>
+    <tbody>{% for row in analysis.paired_endpoints.rows %}
+      <tr><td>{{row.grouping}}</td><td>{{row.group}}</td><td>{{row.incidents|format_number}}</td><td>{{row.paired_observations|format_number}}</td><td>{{row.unavailable_endpoints|format_number}}</td><td>{{row.reversed_endpoints|format_number}}</td>
+      {% for value in [row.median_resolution_minutes, row.median_closure_minutes, row.median_resolution_to_closure_minutes] %}<td>{% if value is not none %}{{(value / 60)|round(1)}}{% else %}Not available{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="method-note">The median of individual intervals is calculated directly; it is not the difference between the two group medians. This recorded interval does not identify why a case was closed later, customer waiting time, or agent workload. Reassignment and reopening sections each partition the same incidents.</p>
+</section>
 <p class="method-note"><strong>Interpretation:</strong> “Reassignment” and “reopening” use the source’s cumulative <code>reassignment_count</code> and <code>reopen_count</code>. Resolution time here means <code>resolved_at - opened_at</code>, not the later closure timestamp. The displayed comparisons are associations in this historical dataset; they do not show that handoffs or reopenings caused longer resolution.</p>
 {% else %}<section class="empty-panel"><h2>No incidents match these filters</h2><p>Clear one or more filters to return to the full dataset.</p><a class="button button-primary" href="/reassignments">Clear all filters</a></section>{% endif %}
 {% endblock %}

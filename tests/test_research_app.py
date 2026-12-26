@@ -322,3 +322,13 @@ def test_priority_strata_are_available_in_api_and_page(client):
     assert result["duration_definition"] == "closed_at - opened_at"
     assert result["rows"][0]["incidents"] == 1
     assert "Closure time by priority and reassignment" in client.get("/reassignments").text
+
+def test_paired_endpoint_api_and_dashboard_respect_filters(client):
+    response = client.get("/api/v1/analysis/reassignments")
+    assert response.status_code == 200
+    result = response.json()["paired_endpoints"]
+    assert result["lag_definition"] == "closed_at - resolved_at"
+    assert result["rows"][0]["incidents"] >= 1
+    assert "Resolution to closure time" in client.get("/reassignments").text
+    empty = client.get("/api/v1/analysis/reassignments", params={"priority": "not-a-priority"})
+    assert empty.json()["paired_endpoints"]["rows"] == []

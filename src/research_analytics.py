@@ -258,6 +258,53 @@ def priority_reassignment_strata(frame: pd.DataFrame) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: (row["priority"], order[row["reassignment_band"]]))
 
 
+def paired_endpoint_comparison(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    """Compare both durations on the same incidents; exclude reversed endpoints."""
+    resolved = pd.to_numeric(frame["resolution_minutes"], errors="coerce")
+    closed = pd.to_numeric(frame["closure_minutes"], errors="coerce")
+    available = resolved.ge(0) & resolved.lt(float("inf")) & closed.ge(0) & closed.lt(float("inf"))
+    available = available.fillna(False)
+    reversed_order = (available & closed.lt(resolved)).fillna(False)
+    paired = available & ~reversed_order
+
+    def band(values: pd.Series, reopening: bool = False) -> pd.Series:
+        numeric = pd.to_numeric(values, errors="coerce")
+        valid = (numeric.ge(0) & numeric.lt(float("inf")) & numeric.mod(1).eq(0)).fillna(False)
+        labels = pd.Series("Unknown", index=values.index)
+        labels.loc[valid & numeric.eq(0)] = "0"
+        labels.loc[valid & numeric.gt(0)] = "1+" if reopening else "2+"
+        if not reopening:
+            labels.loc[valid & numeric.eq(1)] = "1"
+        return labels
+
+    def describe(grouping: str, group: str, mask: pd.Series) -> dict[str, Any]:
+        valid = mask & paired
+        n = int(valid.sum())
+        lag = (closed.loc[valid] - resolved.loc[valid])
+        return {
+            "grouping": grouping, "group": group, "incidents": int(mask.sum()),
+            "unavailable_endpoints": int((mask & ~available).sum()),
+            "reversed_endpoints": int((mask & reversed_order).sum()),
+            "paired_observations": n,
+            "median_resolution_minutes": float(resolved.loc[valid].median()) if n else None,
+            "median_closure_minutes": float(closed.loc[valid].median()) if n else None,
+            "median_resolution_to_closure_minutes": float(lag.median()) if n else None,
+        }
+
+    if frame.empty:
+        return []
+    rows = [describe("Overall", "All incidents", pd.Series(True, index=frame.index))]
+    for grouping, labels, order in (
+        ("Reassignments", band(frame["reassignment_count"]), ("0", "1", "2+", "Unknown")),
+        ("Reopenings", band(frame["reopen_count"], reopening=True), ("0", "1+", "Unknown")),
+    ):
+        for label in order:
+            mask = labels.eq(label)
+            if mask.any():
+                rows.append(describe(grouping, label, mask))
+    return rows
+
+
 def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     known_reassignments = pd.to_numeric(frame["reassignment_count"], errors="coerce").dropna()
     buckets = [
@@ -274,6 +321,10 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     prepared = frame.assign(reassigned=reassigned, _reopened_for_analysis=reopened)
     return {
         "duration_definition": "resolved_at - opened_at",
+        "paired_endpoints": {
+            "lag_definition": "closed_at - resolved_at",
+            "rows": paired_endpoint_comparison(frame),
+        },
         "priority_strata": {
             "duration_definition": "closed_at - opened_at",
             "rows": priority_reassignment_strata(frame),

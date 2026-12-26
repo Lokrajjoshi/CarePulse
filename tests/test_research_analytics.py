@@ -102,3 +102,37 @@ def test_timeline_keeps_missing_event_counts_as_unknown():
         "reopens": None,
         "made_sla_flag": None,
     }]
+
+
+def test_paired_endpoints_use_same_records_and_direct_median(incidents):
+    from src.research_analytics import paired_endpoint_comparison
+
+    frame = incidents.copy()
+    frame["resolution_minutes"] = [0, 60, 120, None]
+    frame["closure_minutes"] = [100, 60, 150, 200]
+    rows = paired_endpoint_comparison(frame)
+    overall = rows[0]
+    assert overall == {
+        "grouping": "Overall", "group": "All incidents", "incidents": 4,
+        "unavailable_endpoints": 1, "reversed_endpoints": 0, "paired_observations": 3,
+        "median_resolution_minutes": 60.0, "median_closure_minutes": 100.0,
+        "median_resolution_to_closure_minutes": 30.0,
+    }
+    assert sum(row["incidents"] for row in rows if row["grouping"] == "Reassignments") == 4
+    assert sum(row["incidents"] for row in rows if row["grouping"] == "Reopenings") == 4
+    assert paired_endpoint_comparison(frame.iloc[0:0]) == []
+
+
+def test_paired_endpoints_exclude_reversed_and_invalid_values(incidents):
+    from src.research_analytics import paired_endpoint_comparison
+
+    frame = incidents.copy()
+    frame["resolution_minutes"] = [100, 0, -1, float("inf")]
+    frame["closure_minutes"] = [50, 0, 200, 200]
+    rows = paired_endpoint_comparison(frame)
+    assert rows[0]["paired_observations"] == 1
+    assert rows[0]["reversed_endpoints"] == 1
+    assert rows[0]["unavailable_endpoints"] == 2
+    assert rows[0]["median_resolution_to_closure_minutes"] == 0
+    unknown = next(row for row in rows if row["grouping"] == "Reassignments" and row["group"] == "Unknown")
+    assert unknown["median_resolution_to_closure_minutes"] is None

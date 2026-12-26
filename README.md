@@ -110,3 +110,8 @@ Missing values are blank. Spreadsheet formula-like text is prefixed with an apos
 The Reassignment & Reopening page includes an exploratory table of closure time by recorded priority and cumulative reassignment band. The API exposes it as `priority_strata` in `/api/v1/analysis/reassignments`. Counts include all incidents in each group and medians use observed closure durations. Priority is the latest recorded value, and the comparisons do not establish causation.
 
 The priority-stratified table also shows Q1 and Q3 closure durations, using linear interpolation. Its interval shows the middle half of observed durations. See the CarePulse Research repository's `priority-strata-spread.md` for independent validation and limits.
+
+
+## Paired endpoint comparison
+
+The Reassignment & Reopening page and `paired_endpoints` in `/api/v1/analysis/reassignments` compare opening-to-resolution and opening-to-closure medians on the same incidents. The table also reports the median of individual resolution-to-closure intervals, alongside paired sample sizes, unavailable endpoints and reversed chronology. It respects the existing filters. This is a descriptive measure of recorded timestamps, not customer waiting time or an explanation of the closure process. See `research/paired-endpoints.md` in the CarePulse Research repository for source verification and independent reconstruction.
