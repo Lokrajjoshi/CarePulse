@@ -117,6 +117,7 @@ def test_paired_endpoints_use_same_records_and_direct_median(incidents):
         "unavailable_endpoints": 1, "reversed_endpoints": 0, "paired_observations": 3,
         "median_resolution_minutes": 60.0, "median_closure_minutes": 100.0,
         "median_resolution_to_closure_minutes": 30.0,
+        "lag_bucket_counts": [3, 0, 0, 0, 0],
     }
     assert sum(row["incidents"] for row in rows if row["grouping"] == "Reassignments") == 4
     assert sum(row["incidents"] for row in rows if row["grouping"] == "Reopenings") == 4
@@ -136,3 +137,19 @@ def test_paired_endpoints_exclude_reversed_and_invalid_values(incidents):
     assert rows[0]["median_resolution_to_closure_minutes"] == 0
     unknown = next(row for row in rows if row["grouping"] == "Reassignments" and row["group"] == "Unknown")
     assert unknown["median_resolution_to_closure_minutes"] is None
+
+
+def test_closure_lag_bucket_boundaries_and_reconciliation():
+    from src.research_analytics import paired_endpoint_comparison
+
+    lags = [0, 1439, 1440, 7139, 7140, 7259, 7260, 10079, 10080, None, -1]
+    frame = pd.DataFrame({"resolution_minutes": [60] * len(lags),
+                          "closure_minutes": [None if lag is None else lag + 60 for lag in lags],
+                          "reassignment_count": [0] * len(lags),
+                          "reopen_count": [0] * len(lags)})
+    for row in paired_endpoint_comparison(frame):
+        assert row["lag_bucket_counts"] == [2, 2, 2, 2, 1]
+        assert sum(row["lag_bucket_counts"]) == row["paired_observations"] == 9
+        assert row["unavailable_endpoints"] == 1
+        assert row["reversed_endpoints"] == 1
+    assert paired_endpoint_comparison(frame.iloc[9:])[0]["lag_bucket_counts"] == [0] * 5

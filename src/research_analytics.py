@@ -281,6 +281,14 @@ def paired_endpoint_comparison(frame: pd.DataFrame) -> list[dict[str, Any]]:
         valid = mask & paired
         n = int(valid.sum())
         lag = (closed.loc[valid] - resolved.loc[valid])
+        edges = (24 * 60, 119 * 60, 121 * 60, 168 * 60)
+        buckets = [
+            int(lag.lt(edges[0]).sum()),
+            int((lag.ge(edges[0]) & lag.lt(edges[1])).sum()),
+            int((lag.ge(edges[1]) & lag.lt(edges[2])).sum()),
+            int((lag.ge(edges[2]) & lag.lt(edges[3])).sum()),
+            int(lag.ge(edges[3]).sum()),
+        ]
         return {
             "grouping": grouping, "group": group, "incidents": int(mask.sum()),
             "unavailable_endpoints": int((mask & ~available).sum()),
@@ -289,6 +297,7 @@ def paired_endpoint_comparison(frame: pd.DataFrame) -> list[dict[str, Any]]:
             "median_resolution_minutes": float(resolved.loc[valid].median()) if n else None,
             "median_closure_minutes": float(closed.loc[valid].median()) if n else None,
             "median_resolution_to_closure_minutes": float(lag.median()) if n else None,
+            "lag_bucket_counts": buckets,
         }
 
     if frame.empty:
@@ -323,6 +332,8 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
         "duration_definition": "resolved_at - opened_at",
         "paired_endpoints": {
             "lag_definition": "closed_at - resolved_at",
+            "lag_bucket_edges_hours": [0, 24, 119, 121, 168],
+            "lag_bucket_rule": "lower inclusive, upper exclusive; final band unbounded",
             "rows": paired_endpoint_comparison(frame),
         },
         "priority_strata": {

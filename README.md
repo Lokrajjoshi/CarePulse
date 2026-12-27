@@ -115,3 +115,8 @@ The priority-stratified table also shows Q1 and Q3 closure durations, using line
 ## Paired endpoint comparison
 
 The Reassignment & Reopening page and `paired_endpoints` in `/api/v1/analysis/reassignments` compare opening-to-resolution and opening-to-closure medians on the same incidents. The table also reports the median of individual resolution-to-closure intervals, alongside paired sample sizes, unavailable endpoints and reversed chronology. It respects the existing filters. This is a descriptive measure of recorded timestamps, not customer waiting time or an explanation of the closure process. See `research/paired-endpoints.md` in the CarePulse Research repository for source verification and independent reconstruction.
+
+
+### Closure interval distribution
+
+The paired endpoint analysis reports five nonoverlapping resolution-to-closure bands (0–<24, 24–<119, 119–<121, 121–<168 and 168+ hours), with counts and percentages using paired incidents. The 119–121 hour window is exploratory, based on the earlier observed median near five days, not a confirmed service policy. The API includes `lag_bucket_edges_hours`, `lag_bucket_rule` and per-row `lag_bucket_counts`.

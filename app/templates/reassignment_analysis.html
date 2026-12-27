@@ -37,6 +37,19 @@
   </table></div>
   <p class="method-note">The median of individual intervals is calculated directly; it is not the difference between the two group medians. This recorded interval does not identify why a case was closed later, customer waiting time, or agent workload. Reassignment and reopening sections each partition the same incidents.</p>
 </section>
+<section class="panel">
+  <p class="eyebrow">CLOSURE INTERVAL DISTRIBUTION</p>
+  <h2>How long after resolution are incidents closed?</h2>
+  <p>Five descriptive intervals show the spread around the previously observed median near five days. Bands include the lower bound and exclude the upper bound; the last has no upper limit. Percentages use paired observations only.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Grouping</th><th>Band</th><th>Paired n</th><th>0–&lt;24 h</th><th>24–&lt;119 h</th><th>119–&lt;121 h</th><th>121–&lt;168 h</th><th>168+ h</th></tr></thead>
+    <tbody>{% for row in analysis.paired_endpoints.rows %}
+      <tr><td>{{row.grouping}}</td><td>{{row.group}}</td><td>{{row.paired_observations|format_number}}</td>
+      {% for count in row.lag_bucket_counts %}<td>{{count|format_number}}{% if row.paired_observations %} ({{(100 * count / row.paired_observations)|round(1)}}%){% else %} (N/A){% endif %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="method-note">The distribution describes recorded timestamps. It cannot identify a closure policy, customer waiting time or the reason for later closure.</p>
+</section>
 <p class="method-note"><strong>Interpretation:</strong> “Reassignment” and “reopening” use the source’s cumulative <code>reassignment_count</code> and <code>reopen_count</code>. Resolution time here means <code>resolved_at - opened_at</code>, not the later closure timestamp. The displayed comparisons are associations in this historical dataset; they do not show that handoffs or reopenings caused longer resolution.</p>
 {% else %}<section class="empty-panel"><h2>No incidents match these filters</h2><p>Clear one or more filters to return to the full dataset.</p><a class="button button-primary" href="/reassignments">Clear all filters</a></section>{% endif %}
 {% endblock %}
