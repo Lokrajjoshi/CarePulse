@@ -120,3 +120,8 @@ The Reassignment & Reopening page and `paired_endpoints` in `/api/v1/analysis/re
 ### Closure interval distribution
 
 The paired endpoint analysis reports five nonoverlapping resolution-to-closure bands (0–<24, 24–<119, 119–<121, 121–<168 and 168+ hours), with counts and percentages using paired incidents. The 119–121 hour window is exploratory, based on the earlier observed median near five days, not a confirmed service policy. The API includes `lag_bucket_edges_hours`, `lag_bucket_rule` and per-row `lag_bucket_counts`.
+
+
+### Opening-quarter coverage
+
+The Reassignment & Reopening page and API expose `closure_lag_quarters`, separating near-five-day and seven-day-plus intervals by incident opening quarter. It lists paired sample size and unavailable or reversed endpoints for each period. This gives time context for the overall interval distribution without inferring a policy change.

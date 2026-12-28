@@ -153,3 +153,25 @@ def test_closure_lag_bucket_boundaries_and_reconciliation():
         assert row["unavailable_endpoints"] == 1
         assert row["reversed_endpoints"] == 1
     assert paired_endpoint_comparison(frame.iloc[9:])[0]["lag_bucket_counts"] == [0] * 5
+
+
+def test_closure_lag_quarter_coverage_counts_exclusions():
+    from src.research_analytics import closure_lag_by_opening_quarter
+
+    frame = pd.DataFrame({
+        "opened_at": ["2020-03-31", "2020-04-01", "2020-04-02", None],
+        "resolution_minutes": [0, 60, None, 100],
+        "closure_minutes": [7200, 10140, 9000, 20],
+    })
+    assert closure_lag_by_opening_quarter(frame) == [
+        {"opening_quarter": "2020Q1", "incidents": 1, "paired_observations": 1,
+         "unavailable_endpoints": 0, "reversed_endpoints": 0,
+         "near_five_days": 1, "at_least_seven_days": 0},
+        {"opening_quarter": "2020Q2", "incidents": 2, "paired_observations": 1,
+         "unavailable_endpoints": 1, "reversed_endpoints": 0,
+         "near_five_days": 0, "at_least_seven_days": 1},
+        {"opening_quarter": "Unknown", "incidents": 1, "paired_observations": 0,
+         "unavailable_endpoints": 0, "reversed_endpoints": 1,
+         "near_five_days": 0, "at_least_seven_days": 0},
+    ]
+    assert closure_lag_by_opening_quarter(frame.iloc[0:0]) == []
