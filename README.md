@@ -125,3 +125,8 @@ The paired endpoint analysis reports five nonoverlapping resolution-to-closure b
 ### Opening-quarter coverage
 
 The Reassignment & Reopening page and API expose `closure_lag_quarters`, separating near-five-day and seven-day-plus intervals by incident opening quarter. It lists paired sample size and unavailable or reversed endpoints for each period. This gives time context for the overall interval distribution without inferring a policy change.
+
+
+### Within-quarter reassignment check
+
+`closure_lag_quarter_reassignment` breaks the recorded closure interval into opening-quarter and cumulative reassignment cells. Counts, paired denominators and unavailable/reversed endpoints show whether differences in the overall quarter table persist within the recorded bands. This remains a descriptive case-mix check.

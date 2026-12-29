@@ -175,3 +175,22 @@ def test_closure_lag_quarter_coverage_counts_exclusions():
          "near_five_days": 0, "at_least_seven_days": 0},
     ]
     assert closure_lag_by_opening_quarter(frame.iloc[0:0]) == []
+
+
+def test_quarter_reassignment_lag_reconciles_to_quarter_totals():
+    from src.research_analytics import quarter_reassignment_lag, closure_lag_by_opening_quarter
+
+    frame = pd.DataFrame({
+        "opened_at": ["2020-03-31", "2020-03-31", "2020-04-01", "2020-04-01"],
+        "reassignment_count": [0, 1, 2, None],
+        "resolution_minutes": [0, 0, 0, None],
+        "closure_minutes": [7200, 10100, 10, 10],
+    })
+    cells = quarter_reassignment_lag(frame)
+    totals = closure_lag_by_opening_quarter(frame)
+    for total in totals:
+        subset = [row for row in cells if row["opening_quarter"] == total["opening_quarter"]]
+        for field in ("incidents", "paired_observations", "unavailable_endpoints",
+                      "reversed_endpoints", "near_five_days", "at_least_seven_days"):
+            assert sum(row[field] for row in subset) == total[field]
+    assert quarter_reassignment_lag(frame.iloc[0:0]) == []

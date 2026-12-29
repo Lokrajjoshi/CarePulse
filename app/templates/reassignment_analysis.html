@@ -63,6 +63,19 @@
   </table></div>
   <p class="method-note">Quarter groups differ in size, missingness and coverage. The observed differences do not establish a policy change or its cause.</p>
 </section>
+<section class="panel">
+  <p class="eyebrow">WITHIN-QUARTER CHECK</p>
+  <h2>Closure interval by quarter and reassignment</h2>
+  <p>Compare the near-five-day window within each recorded reassignment band. Percentages use valid paired incidents in each cell. Small cells need caution.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Opening quarter</th><th>Reassignments</th><th>Incidents</th><th>Paired n</th><th>Unavailable</th><th>119–&lt;121 h</th><th>168+ h</th></tr></thead>
+    <tbody>{% for row in analysis.closure_lag_quarter_reassignment %}
+      <tr><td>{{row.opening_quarter}}</td><td>{{row.reassignment_band}}</td><td>{{row.incidents|format_number}}</td><td>{{row.paired_observations|format_number}}</td><td>{{row.unavailable_endpoints|format_number}}</td>
+      {% for count in [row.near_five_days, row.at_least_seven_days] %}<td>{{count|format_number}}{% if row.paired_observations %} ({{(100 * count / row.paired_observations)|round(1)}}%){% else %} (N/A){% endif %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="method-note">Each quarter is split by recorded cumulative reassignment band. This describes case mix, without explaining the source of interval differences.</p>
+</section>
 <p class="method-note"><strong>Interpretation:</strong> “Reassignment” and “reopening” use the source’s cumulative <code>reassignment_count</code> and <code>reopen_count</code>. Resolution time here means <code>resolved_at - opened_at</code>, not the later closure timestamp. The displayed comparisons are associations in this historical dataset; they do not show that handoffs or reopenings caused longer resolution.</p>
 {% else %}<section class="empty-panel"><h2>No incidents match these filters</h2><p>Clear one or more filters to return to the full dataset.</p><a class="button button-primary" href="/reassignments">Clear all filters</a></section>{% endif %}
 {% endblock %}

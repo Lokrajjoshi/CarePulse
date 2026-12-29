@@ -339,6 +339,40 @@ def closure_lag_by_opening_quarter(frame: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def quarter_reassignment_lag(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    """Compare closure lag within each opening quarter and reassignment band."""
+    opened = pd.to_datetime(frame["opened_at"], errors="coerce")
+    quarter = opened.dt.to_period("Q").astype(str).where(opened.notna(), "Unknown")
+    counts = pd.to_numeric(frame["reassignment_count"], errors="coerce")
+    band = pd.Series("Unknown", index=frame.index)
+    valid_count = counts.ge(0) & counts.lt(float("inf")) & counts.mod(1).eq(0)
+    band.loc[valid_count & counts.eq(0)] = "0"
+    band.loc[valid_count & counts.eq(1)] = "1"
+    band.loc[valid_count & counts.ge(2)] = "2+"
+    resolved = pd.to_numeric(frame["resolution_minutes"], errors="coerce")
+    closed = pd.to_numeric(frame["closure_minutes"], errors="coerce")
+    available = (resolved.ge(0) & resolved.lt(float("inf"))
+                 & closed.ge(0) & closed.lt(float("inf"))).fillna(False)
+    reversed_order = (available & closed.lt(resolved)).fillna(False)
+    rows = []
+    for q in sorted(quarter.unique()):
+        for b in ("0", "1", "2+", "Unknown"):
+            selected = quarter.eq(q) & band.eq(b)
+            if not selected.any():
+                continue
+            paired = selected & available & ~reversed_order
+            lag = closed.loc[paired] - resolved.loc[paired]
+            rows.append({
+                "opening_quarter": q, "reassignment_band": b,
+                "incidents": int(selected.sum()), "paired_observations": int(paired.sum()),
+                "unavailable_endpoints": int((selected & ~available).sum()),
+                "reversed_endpoints": int((selected & reversed_order).sum()),
+                "near_five_days": int(((lag >= 119 * 60) & (lag < 121 * 60)).sum()),
+                "at_least_seven_days": int((lag >= 168 * 60).sum()),
+            })
+    return rows
+
+
 def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     known_reassignments = pd.to_numeric(frame["reassignment_count"], errors="coerce").dropna()
     buckets = [
@@ -356,6 +390,7 @@ def reassignment_analysis(frame: pd.DataFrame) -> dict[str, Any]:
     return {
         "duration_definition": "resolved_at - opened_at",
         "closure_lag_quarters": closure_lag_by_opening_quarter(frame),
+        "closure_lag_quarter_reassignment": quarter_reassignment_lag(frame),
         "paired_endpoints": {
             "lag_definition": "closed_at - resolved_at",
             "lag_bucket_edges_hours": [0, 24, 119, 121, 168],
