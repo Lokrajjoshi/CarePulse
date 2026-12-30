@@ -332,3 +332,26 @@ def test_paired_endpoint_api_and_dashboard_respect_filters(client):
     assert "Resolution to closure time" in client.get("/reassignments").text
     empty = client.get("/api/v1/analysis/reassignments", params={"priority": "not-a-priority"})
     assert empty.json()["paired_endpoints"]["rows"] == []
+
+
+def test_quarter_lag_export_matches_api_and_active_filters(client):
+    import csv
+    import io
+
+    params = {"priority": "3 - Moderate"}
+    api = client.get("/api/v1/analysis/reassignments", params=params)
+    exported = client.get("/api/v1/exports/closure-lag-quarters.csv", params=params)
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+    assert exported.headers["x-content-type-options"] == "nosniff"
+    rows = list(csv.DictReader(io.StringIO(exported.text)))
+    expected = api.json()["closure_lag_quarter_reassignment"]
+    assert len(rows) == len(expected) == 1
+    for field, value in expected[0].items():
+        assert rows[0][field] == str(value)
+    assert "priority=3+-+Moderate" in client.get("/reassignments", params=params).text
+    empty = client.get("/api/v1/exports/closure-lag-quarters.csv",
+                       params={"priority": "not-a-priority"})
+    assert len(empty.text.splitlines()) == 1
+    assert client.get("/api/v1/exports/closure-lag-quarters.csv",
+                      params={"start": "invalid"}).status_code == 422

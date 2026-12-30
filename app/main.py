@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -169,6 +171,11 @@ def reassignment_page(request: Request) -> HTMLResponse:
     frame = filter_incidents(dataset.incidents, dict(request.query_params))
     context = _context(request, dataset, frame)
     context["analysis"] = reassignment_analysis(frame)
+    export_params = {key: value for key, value in request.query_params.items()
+                     if key in {"q", "status", "category", "priority", "assignment_group", "start", "end"}}
+    context["quarter_export_url"] = "/api/v1/exports/closure-lag-quarters.csv" + (
+        "?" + urlencode(export_params) if export_params else ""
+    )
     return templates.TemplateResponse(request, "reassignment_analysis.html", context)
 
 
@@ -215,6 +222,26 @@ def export_incidents(request: Request) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@app.get("/api/v1/exports/closure-lag-quarters.csv")
+def export_closure_lag_quarters(request: Request) -> Response:
+    """Export the displayed quarter × reassignment summary with its denominators."""
+    dataset = _load_or_none()
+    if dataset is None:
+        raise HTTPException(status_code=503, detail="UCI #498 data is not prepared.")
+    frame = _api_filter(dataset.incidents, dict(request.query_params))
+    rows = reassignment_analysis(frame)["closure_lag_quarter_reassignment"]
+    columns = ("opening_quarter", "reassignment_band", "incidents",
+               "paired_observations", "unavailable_endpoints", "reversed_endpoints",
+               "near_five_days", "at_least_seven_days")
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return Response(content=output.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="carepulse-closure-lag-quarters.csv"',
+                             "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/v1/overview")

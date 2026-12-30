@@ -130,3 +130,8 @@ The Reassignment & Reopening page and API expose `closure_lag_quarters`, separat
 ### Within-quarter reassignment check
 
 `closure_lag_quarter_reassignment` breaks the recorded closure interval into opening-quarter and cumulative reassignment cells. Counts, paired denominators and unavailable/reversed endpoints show whether differences in the overall quarter table persist within the recorded bands. This remains a descriptive case-mix check.
+
+
+### Download the quarter comparison
+
+The Reassignment & Reopening page offers **Download this comparison (CSV)**. It exports the same opening-quarter × reassignment cells as the filtered dashboard and `closure_lag_quarter_reassignment` API response, including incident counts, valid paired denominators, unavailable/reversed endpoints, near-five-day counts and seven-day-plus counts. Date and other active filters carry into the export. The research repository provides an independent check of the unfiltered export against the prepared incident table.
