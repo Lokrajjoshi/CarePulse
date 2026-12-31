@@ -349,9 +349,29 @@ def test_quarter_lag_export_matches_api_and_active_filters(client):
     assert len(rows) == len(expected) == 1
     for field, value in expected[0].items():
         assert rows[0][field] == str(value)
+    assert rows[0]["near_five_days_pct"] == "0.00"
+    assert rows[0]["at_least_seven_days_pct"] == "0.00"
     assert "priority=3+-+Moderate" in client.get("/reassignments", params=params).text
     empty = client.get("/api/v1/exports/closure-lag-quarters.csv",
                        params={"priority": "not-a-priority"})
     assert len(empty.text.splitlines()) == 1
     assert client.get("/api/v1/exports/closure-lag-quarters.csv",
                       params={"start": "invalid"}).status_code == 422
+
+
+def test_quarter_export_percentage_uses_paired_denominator(client, sample_dataset, monkeypatch):
+    frame = sample_dataset.incidents.copy()
+    frame["incident_id"] = ["PAIR"]
+    frame["resolution_minutes"] = [60.0]
+    frame["closure_minutes"] = [7260.0]
+    from src.research_analytics import ResearchDataset
+    monkeypatch.setattr(main, "_load_or_none", lambda: ResearchDataset(
+        incidents=frame, events=sample_dataset.events, report=sample_dataset.report))
+    import csv
+    import io
+    response = client.get("/api/v1/exports/closure-lag-quarters.csv")
+    row = list(csv.DictReader(io.StringIO(response.text)))[0]
+    assert row["paired_observations"] == "1"
+    assert row["near_five_days"] == "1"
+    assert row["near_five_days_pct"] == "100.00"
+    assert row["at_least_seven_days_pct"] == "0.00"

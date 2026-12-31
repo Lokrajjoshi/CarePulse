@@ -232,9 +232,14 @@ def export_closure_lag_quarters(request: Request) -> Response:
         raise HTTPException(status_code=503, detail="UCI #498 data is not prepared.")
     frame = _api_filter(dataset.incidents, dict(request.query_params))
     rows = reassignment_analysis(frame)["closure_lag_quarter_reassignment"]
+    for row in rows:
+        n = row["paired_observations"]
+        row["near_five_days_pct"] = f'{100 * row["near_five_days"] / n:.2f}' if n else ""
+        row["at_least_seven_days_pct"] = f'{100 * row["at_least_seven_days"] / n:.2f}' if n else ""
     columns = ("opening_quarter", "reassignment_band", "incidents",
                "paired_observations", "unavailable_endpoints", "reversed_endpoints",
-               "near_five_days", "at_least_seven_days")
+               "near_five_days", "at_least_seven_days",
+               "near_five_days_pct", "at_least_seven_days_pct")
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
