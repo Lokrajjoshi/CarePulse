@@ -245,6 +245,10 @@ def prepare_dataset(raw_path: Path = RAW_ARCHIVE, output_dir: Path = OUTPUT_DIR)
     events.to_csv(output_dir / "events.csv", index=False, date_format="%Y-%m-%d %H:%M:%S")
     report["processed_incident_file"] = "incidents.csv"
     report["processed_event_file"] = "events.csv"
+    report["processed_sha256"] = {
+        name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest()
+        for name in ("incidents.csv", "events.csv")
+    }
     with (output_dir / "validation_report.json").open("w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False, default=str)
     return report

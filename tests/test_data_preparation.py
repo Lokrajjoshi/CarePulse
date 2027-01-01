@@ -186,6 +186,7 @@ def test_source_identity_accepts_pinned_csv_and_zip(raw_events, tmp_path, monkey
         assert report["raw_csv_sha256"] == csv_hash.upper()
         assert report["source_identity_verified"] is True
         assert report["derived_incident_records"] == 2
+        assert set(report["processed_sha256"]) == {"incidents.csv", "events.csv"}
         assert bool(report["raw_archive_sha256"]) == (path == zip_path)
 
 
@@ -203,3 +204,27 @@ def test_source_identity_rejects_alternative_snapshot_before_writing(raw_events,
         with pytest.raises(ValueError, match="SHA-256 mismatch"):
             prep.prepare_dataset(path, output)
         assert not output.exists()
+
+
+def test_prepared_files_are_verified_before_loading(raw_events, tmp_path, monkeypatch):
+    import hashlib
+    from src import data_preparation as prep
+    from src.research_analytics import DatasetUnavailable, load_dataset, _load_cached
+
+    source = tmp_path / "incident_event_log.csv"
+    payload = raw_events.to_csv(index=False).encode()
+    source.write_bytes(payload)
+    monkeypatch.setattr(prep, "EXPECTED_CSV_SHA256", hashlib.sha256(payload).hexdigest())
+    output = tmp_path / "processed"
+    report = prep.prepare_dataset(source, output)
+    _load_cached.cache_clear()
+    assert load_dataset(output).report["processed_sha256"] == report["processed_sha256"]
+    for name in ("incidents.csv", "events.csv"):
+        target = output / name
+        original = target.read_bytes()
+        target.write_bytes(original + b"\\n")
+        _load_cached.cache_clear()
+        with pytest.raises(DatasetUnavailable, match="differs"):
+            load_dataset(output)
+        target.write_bytes(original)
+    _load_cached.cache_clear()

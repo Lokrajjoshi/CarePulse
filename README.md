@@ -135,3 +135,8 @@ The Reassignment & Reopening page and API expose `closure_lag_quarters`, separat
 ### Download the quarter comparison
 
 The Reassignment & Reopening page offers **Download this comparison (CSV)**. It exports the same opening-quarter × reassignment cells as the filtered dashboard and `closure_lag_quarter_reassignment` API response, including incident counts, valid paired denominators, unavailable/reversed endpoints, near-five-day and seven-day-plus counts, and percentages calculated over valid pairs (blank when there are none). Date and other active filters carry into the export. The research repository provides an independent check of the unfiltered export against the prepared incident table.
+
+
+### Prepared file integrity
+
+The preparation report records SHA-256 fingerprints of both derived CSV files. The app checks these fingerprints and the pinned source identity before loading analysis data. If either prepared file changes or the report predates this check, run `python -m src.data_preparation` again. These checks detect accidental changes to local files; the report and files reside together and are not an adversarial security signature.

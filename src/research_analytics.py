@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -29,9 +30,22 @@ class ResearchDataset:
 
 @lru_cache(maxsize=2)
 def _load_cached(incident_path: str, incident_mtime: int, event_path: str, event_mtime: int, report_path: str, report_mtime: int) -> ResearchDataset:
+    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+    from src.data_preparation import EXPECTED_CSV_SHA256
+    fingerprints = report.get("processed_sha256")
+    if (report.get("source_identity_verified") is not True
+            or report.get("raw_csv_sha256", "").lower() != EXPECTED_CSV_SHA256
+            or not isinstance(fingerprints, dict)):
+        raise DatasetUnavailable("Prepared dataset lacks verified provenance. Run python -m src.data_preparation again.")
+    for name, path in (("incidents.csv", incident_path), ("events.csv", event_path)):
+        expected = fingerprints.get(name)
+        if not isinstance(expected, str) or len(expected) != 64:
+            raise DatasetUnavailable("Prepared dataset fingerprint missing. Run python -m src.data_preparation again.")
+        observed = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        if observed != expected:
+            raise DatasetUnavailable(f"Prepared {name} differs from the validation report. Run python -m src.data_preparation again.")
     incidents = pd.read_csv(incident_path, parse_dates=["opened_at", "resolved_at", "closed_at", "final_updated_at"])
     events = pd.read_csv(event_path, parse_dates=["event_at"])
-    report = json.loads(Path(report_path).read_text(encoding="utf-8"))
     return ResearchDataset(incidents=incidents, events=events, report=report)
 
 
