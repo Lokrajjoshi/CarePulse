@@ -46,6 +46,21 @@ def _load_cached(incident_path: str, incident_mtime: int, event_path: str, event
             raise DatasetUnavailable(f"Prepared {name} differs from the validation report. Run python -m src.data_preparation again.")
     incidents = pd.read_csv(incident_path, parse_dates=["opened_at", "resolved_at", "closed_at", "final_updated_at"])
     events = pd.read_csv(event_path, parse_dates=["event_at"])
+    if (len(incidents) != report.get("derived_incident_records")
+            or len(incidents) != report.get("unique_incident_count")
+            or len(events) != report.get("retained_event_rows")):
+        raise DatasetUnavailable("Prepared row counts differ from the validation report. Run python -m src.data_preparation again.")
+    ids = incidents["incident_id"]
+    event_ids = events["incident_id"]
+    if (ids.isna().any() or ids.duplicated().any()
+            or event_ids.isna().any() or not event_ids.isin(ids).all()):
+        raise DatasetUnavailable("Prepared incident and event IDs do not reconcile. Run python -m src.data_preparation again.")
+    event_totals = event_ids.value_counts()
+    expected = ids.map(event_totals)
+    counts = pd.to_numeric(incidents["event_count"], errors="coerce")
+    if (expected.isna().any() or counts.isna().any()
+            or not counts.eq(expected).all()):
+        raise DatasetUnavailable("Prepared per-incident event counts differ. Run python -m src.data_preparation again.")
     return ResearchDataset(incidents=incidents, events=events, report=report)
 
 

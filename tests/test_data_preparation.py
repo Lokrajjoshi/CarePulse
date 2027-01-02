@@ -228,3 +228,30 @@ def test_prepared_files_are_verified_before_loading(raw_events, tmp_path, monkey
             load_dataset(output)
         target.write_bytes(original)
     _load_cached.cache_clear()
+
+
+def test_self_consistent_hashes_still_require_matching_incident_event_counts(raw_events, tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from src import data_preparation as prep
+    from src.research_analytics import DatasetUnavailable, load_dataset, _load_cached
+
+    source = tmp_path / "incident_event_log.csv"
+    payload = raw_events.to_csv(index=False).encode()
+    source.write_bytes(payload)
+    monkeypatch.setattr(prep, "EXPECTED_CSV_SHA256", hashlib.sha256(payload).hexdigest())
+    output = tmp_path / "processed"
+    prep.prepare_dataset(source, output)
+    incident_path = output / "incidents.csv"
+    import pandas as pd
+    frame = pd.read_csv(incident_path)
+    frame.loc[0, "event_count"] += 1
+    frame.to_csv(incident_path, index=False)
+    report_path = output / "validation_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report["processed_sha256"]["incidents.csv"] = hashlib.sha256(incident_path.read_bytes()).hexdigest()
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    _load_cached.cache_clear()
+    with pytest.raises(DatasetUnavailable, match="per-incident event counts"):
+        load_dataset(output)
+    _load_cached.cache_clear()

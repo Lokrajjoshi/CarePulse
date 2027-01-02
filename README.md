@@ -140,3 +140,6 @@ The Reassignment & Reopening page offers **Download this comparison (CSV)**. It 
 ### Prepared file integrity
 
 The preparation report records SHA-256 fingerprints of both derived CSV files. The app checks these fingerprints and the pinned source identity before loading analysis data. If either prepared file changes or the report predates this check, run `python -m src.data_preparation` again. These checks detect accidental changes to local files; the report and files reside together and are not an adversarial security signature.
+
+
+The loader also reconciles the two prepared tables: row totals must match the report, incident IDs must be unique, event IDs must belong to an incident, and each incident's `event_count` must equal its event rows. This catches inconsistent outputs even when file fingerprints are recalculated.
